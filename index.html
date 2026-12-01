@@ -1,0 +1,812 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="https://telegram.org/js/telegram-web-app.js"></script></head><body>
+<title>Тренировки на 30 дней</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Unbounded:wght@600;800&display=swap">
+<style>
+/* одна колонка: шапка, карточка дня, упражнения с кружками подходов, таймер отдыха снизу */
+:root{--bg:#f1f2f7;--card:#fff;--fg:#14152b;--mute:#5d6078;--accent:#5436e0;--on:#fff;--soft:#ebe7ff;--line:#e0e1ec;--done:#0e7d5b;--hero:#1b1640;--herofg:#fff;--lime:#c9f45c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0d18;--card:#181828;--fg:#f0f0fa;--mute:#a3a4bd;--accent:#a691ff;--on:#12102a;--soft:#29234a;--line:#2e2e46;--done:#55d6a8;--hero:#251d57;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d0d18;--card:#181828;--fg:#f0f0fa;--mute:#a3a4bd;--accent:#a691ff;--on:#12102a;--soft:#29234a;--line:#2e2e46;--done:#55d6a8;--hero:#251d57;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 Manrope,system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding-block:16px 24px;padding-inline:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+h1,h2,.big{font-family:Unbounded,system-ui,sans-serif;margin:0;line-height:1.2}
+h1{font-size:22px}h2{font-size:18px}h3{margin:0;font-size:16px}p{margin:0}.mute{color:var(--mute)}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card{background:var(--card);border-radius:20px;padding:16px;display:grid;gap:10px;min-width:0}
+.hero{background:var(--hero);color:var(--herofg)}.hero .big{font-size:26px;color:var(--lime)}
+button,input,.btn{font:inherit;color:inherit;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:11px 14px}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.go{background:var(--accent);color:var(--on);border:0}
+input{width:100%;background:var(--bg);min-width:0}
+input[type=range]{padding:0;border:0;background:transparent;height:44px;accent-color:var(--accent);cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{padding:9px 13px}
+button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
+.sets{display:flex;flex-wrap:wrap;gap:8px}
+.sets button{width:46px;height:46px;border-radius:50%;padding:0;border:2px solid var(--line)}
+.sets button.on:disabled{opacity:1}
+.sets button.on{background:var(--done);border-color:var(--done);color:var(--card)}
+.bar{height:8px;border-radius:8px;background:#ffffff2e;overflow:hidden}.bar i{display:block;height:100%;background:var(--lime)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{background:var(--soft);border-radius:14px;padding:12px}.tile b{display:block;font:600 18px Unbounded,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.line{display:flex;gap:8px;align-items:center}.line>*{flex:1}.line>button{flex:none}
+details summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4px 0}details p{margin-top:6px}
+.tip{background:var(--soft);border-radius:14px;padding:10px 12px}
+#grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+#grid .now{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+#grid button{padding:8px 0;border:0;background:var(--bg);color:var(--mute)}
+#grid .train{background:var(--soft);color:var(--fg)}#grid .done{background:var(--done);color:var(--card)}#grid .sel{outline:3px solid var(--accent)}
+.dock{position:sticky;bottom:env(safe-area-inset-bottom,0px);display:grid;gap:8px}
+#work,#rest{background:var(--hero);color:var(--herofg);border-radius:18px;padding:10px 14px;display:flex;align-items:center;gap:8px}
+#work b,#rest b{flex:1;font:800 24px Unbounded,system-ui,sans-serif;color:var(--lime);font-variant-numeric:tabular-nums}
+#work span{min-width:0;max-width:55%}
+#work button,#rest button{background:transparent;border-color:#ffffff55}
+nav{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:5px}
+nav button{flex:1;border:0;padding:10px 2px;font-size:13px}nav button[aria-current=page]{background:var(--soft);color:var(--accent)}
+a{color:var(--accent);font-weight:600}
+.orb{border:0;border-radius:50%;padding:0;position:relative;overflow:hidden;isolation:isolate;background:#2f7bff;box-shadow:0 6px 22px #2f7bff55;transition:transform .3s}
+.orb::before,.orb::after{content:"";position:absolute;inset:-35%;border-radius:42%;background:radial-gradient(circle at 50% 30%,#fff 0 14%,#ffffffb0 30%,#fff0 58%);animation:flow 9s linear infinite}
+.orb::after{inset:-25%;border-radius:38%;opacity:.7;animation:flow 13s linear infinite reverse}
+@keyframes flow{to{transform:rotate(360deg)}}
+#fab{width:60px;height:60px;justify-self:end}
+.sets button.plus{border-style:dashed;border-color:var(--accent);color:var(--accent);font-size:24px}
+#sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;padding-top:calc(env(safe-area-inset-top,0px) + 16px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 16px);padding-inline:max(16px,calc(50% - 224px))}
+.step{display:flex;align-items:center;gap:10px}.step input,.step output{flex:1;text-align:center;font:600 24px Unbounded,system-ui,sans-serif}.step button{width:56px;height:56px;border-radius:50%;padding:0;font-size:24px;flex:none}
+svg{width:100%;height:auto;display:block}
+header .chips{flex-wrap:nowrap}
+#chat{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);padding-inline:max(16px,calc(50% - 224px))}
+#big{width:104px;height:104px;align-self:center;flex:none}
+#big{animation:breathe 4s ease-in-out infinite}
+#big.live{animation:breathe .9s ease-in-out infinite}#big.live::before{animation-duration:2.5s}#big.live::after{animation-duration:3.5s}
+#big.think::before{animation-duration:1.2s}#big.think::after{animation-duration:1.8s}
+@keyframes breathe{50%{transform:scale(1.1)}}
+@media (prefers-reduced-motion:reduce){#big,.orb::before,.orb::after{animation:none!important}#big.live,#big.think{outline:4px solid var(--accent)}}
+#msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+.msg{max-width:85%;padding:10px 13px;border-radius:16px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--soft)}
+body{background:radial-gradient(120% 40% at 50% 0,var(--soft),transparent) no-repeat,var(--bg)}
+.card{border:1px solid var(--line);box-shadow:0 10px 30px #14152b14}
+.hero{background:linear-gradient(135deg,var(--hero),#3b2493);border:0;box-shadow:0 14px 34px #3b249359}
+.go{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 65%,#e05bd0));box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 40%,transparent);padding-block:14px}
+button{transition:transform .12s}button:active:not(:disabled){transform:scale(.96)}
+.lvl{display:flex;gap:12px;align-items:center}
+.badge{width:52px;height:52px;flex:none;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#2f6bf0,#0e7d6b);color:#fff;font:800 22px Unbounded,system-ui,sans-serif}
+.bar.gold{background:var(--soft)}.bar.gold i{background:linear-gradient(90deg,#2f7bff,#2fc9a0)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:12px}
+.week div{display:grid;gap:2px;padding:6px 0;border-radius:12px;border:2px solid transparent;color:var(--mute)}
+.week .train{background:var(--soft);color:var(--fg)}.week .done{background:var(--done);color:var(--card)}.week .now{border-color:var(--accent)}
+.party{position:relative;overflow:hidden;text-align:center;padding-block:24px}.cup{width:76px;height:76px;margin:auto;border-radius:50%;display:grid;place-items:center;font-size:40px;color:#fff;background:linear-gradient(145deg,#2f7bff,#2fc9a0)}
+.party .big{font-size:36px}
+.confetti{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;opacity:0;animation:fall 2.2s ease-in forwards;pointer-events:none}
+@keyframes fall{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(240px) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}button{transition:none}}
+label.check{display:flex;gap:10px;align-items:flex-start}label.check input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+</style>
+<main>
+<header><h1 id="title"></h1><div class="chips"><button id="exit" type="button" hidden></button><button id="lang" type="button"></button></div></header>
+<div id="view" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px"></div>
+<div id="chat" role="dialog" aria-modal="true" aria-labelledby="chattitle" hidden></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheettitle" hidden></div>
+<div class="dock"><div id="work" role="timer" hidden></div><div id="rest" role="timer" hidden></div><nav id="nav" hidden></nav></div>
+</main>
+<script>
+// [легче, сложнее]
+const EX={
+home:{legs:[["Приседания","Выпады назад","Ягодичный мостик"],["Болгарские выпады","Приседания с паузой","Мостик на одной ноге"]],
+ push:[["Отжимания от стены","Отжимания с колен","Касания плеч в упоре на коленях"],["Отжимания","Отжимания уголком","Узкие отжимания"]],
+ pull:[["Птица-собака","Лопаточные сведения лёжа","Супермен"],["Супермен с паузой","Тяга локтями к полу лёжа","Обратные снежные ангелы"]]},
+gym:{legs:[["Жим ногами","Приседания с гантелью у груди","Сгибание ног в тренажёре"],["Приседания со штангой","Румынская тяга","Выпады с гантелями"]],
+ push:[["Жим в тренажёре от груди","Жим гантелей сидя","Разгибание рук на блоке"],["Жим штанги лёжа","Жим гантелей стоя","Жим гантелей под углом"]],
+ pull:[["Тяга верхнего блока","Тяга горизонтального блока","Сгибание рук с гантелями"],["Подтягивания","Тяга штанги в наклоне","Сгибание рук со штангой"]]},
+bar:{legs:[["Приседания","Зашагивания на низкую опору","Подъёмы на носки"],["Болгарские выпады","Приседания с паузой","Выпады в ходьбе"]],
+ push:[["Отжимания от низкой перекладины","Отжимания с колен","Упор на брусьях"],["Отжимания на брусьях","Отжимания","Отжимания уголком"]],
+ pull:[["Австралийские подтягивания","Вис на перекладине","Лопаточные подтягивания"],["Подтягивания","Подтягивания обратным хватом","Подъёмы коленей в висе"]]}};
+// техника: [начало, движение, частая ошибка]
+const TECH={"Махи гантелями в стороны":["Стоя, лёгкие гантели у бёдер, локти чуть согнуты.", "Подними руки через стороны до уровня плеч, плавно опусти.", "Слишком тяжёлый вес, раскачивание, плечи тянутся к ушам."],"Махи гантелями перед собой":["Стоя, лёгкие гантели перед бёдрами, живот напряжён.", "Подними руки вперёд до уровня плеч и плавно опусти.", "Отклонение назад и рывок корпусом."],"Махи гантелями в наклоне":["Наклонись с ровной спиной, колени чуть согнуты, лёгкие гантели внизу.", "Разведи руки в стороны, сводя лопатки, и плавно опусти.", "Круглая спина и рывки."],"Молотковые сгибания":["Стоя, гантели в руках, ладони смотрят друг на друга.", "Согни руки, не двигая локтями, и медленно опусти.", "Раскачивание корпусом."],"Разгибание ног в тренажёре":["Спина прижата, колени у оси тренажёра, валик над стопами.", "Плавно разогни ноги и медленно верни.", "Рывки и большой вес. Боль в колене: прекрати."],"Сведение рук в тренажёре":["Сядь, спина прижата, рукояти на уровне груди.", "Своди руки перед грудью и медленно разводи.", "Руки уходят слишком далеко назад."],"Боковые выпады":["Встань прямо, стопы на ширине таза.", "Шагни в сторону, отведи таз назад и согни эту ногу. Вернись и смени сторону.", "Колено уходит внутрь, пятка отрывается."],"Стульчик у стены":["Прижми спину к стене, стопы вынеси вперёд.", "Сползи вниз, насколько удобно, и держи положение. Дыши.", "Колени заваливаются внутрь, задержка дыхания."],"Отжимания от стола или дивана":["Ладони на краю устойчивой опоры, тело прямой линией.", "Опусти грудь к краю и выжми себя вверх.", "Шаткая опора, провисает таз."],"Круги прямыми руками":["Стоя, руки в стороны на уровне плеч.", "Делай небольшие круги вперёд, половину повторов назад.", "Плечи тянутся к ушам."],"Подъёмы Y и T лёжа":["Лёжа на животе, лоб над полом.", "Подними прямые руки буквой Y, опусти, затем буквой T.", "Задирается голова."],"Пловец лёжа":["Лёжа на животе, руки вытянуты вперёд.", "Поочерёдно поднимай противоположные руку и ногу.", "Прогиб рывком, задержка дыхания."],"Приседания":["Ноги на ширине плеч, носки чуть в стороны.","Отведи таз назад и опустись, насколько удобно с ровной спиной. Встань, толкаясь всей стопой.","Колени заваливаются внутрь или пятки отрываются."],"Выпады назад":["Встань прямо, стопы на ширине таза.","Шагни назад и опустись, пока заднее колено не окажется чуть выше пола. Вернись и смени ногу.","Узкий шаг в одну линию: теряется равновесие."],"Ягодичный мостик":["Лёжа на спине, колени согнуты, стопы на полу.","Подними таз до прямой линии от плеч до коленей, сожми ягодицы, плавно опусти.","Сильный прогиб в пояснице."],"Болгарские выпады":["Спиной к устойчивой опоре, одна стопа сзади лежит на ней.","Опускайся на передней ноге почти до параллели бедра с полом и вставай.","Передняя нога слишком близко к опоре, пятка отрывается."],"Приседания с паузой":["Как в обычных приседаниях.","Опустись, замри на 2 секунды, встань.","В паузе расслабляется спина."],"Мостик на одной ноге":["Лёжа на спине, одна стопа на полу, другая нога поднята.","Подними таз усилием опорной ноги и плавно опусти. Потом смени ногу.","Таз перекашивается в сторону."],"Отжимания от стены":["Ладони на стене на уровне груди, ноги чуть дальше от стены.","Согни руки, приблизь грудь к стене, оттолкнись. Тело прямое.","Таз остаётся позади."],"Отжимания с колен":["Упор на ладонях и коленях, от головы до коленей прямая линия.","Опусти грудь к полу и выжми себя вверх.","Локти широко в стороны или провисает поясница."],"Касания плеч в упоре на коленях":["Упор на ладонях и коленях, живот напряжён.","Коснись ладонью противоположного плеча, поставь руку и смени сторону.","Таз качается из стороны в сторону."],"Отжимания":["Упор лёжа, ладони чуть шире плеч, тело прямое.","Опусти грудь почти до пола, локти под углом примерно 45° к телу. Выжми вверх.","Провисает таз или опускается только голова."],"Отжимания уголком":["Из упора лёжа подними таз высоко, тело похоже на букву Л.","Опусти макушку к полу чуть впереди ладоней и выжми вверх.","Голова идёт ровно между ладонями, локти разъезжаются."],"Узкие отжимания":["Упор лёжа, ладони под грудью чуть уже плеч.","Опускайся, ведя локти вдоль тела.","Ладони вплотную друг к другу: перегружаются запястья."],"Птица-собака":["На четвереньках, спина ровная.","Вытяни противоположные руку и ногу, задержись на секунду, вернись и смени сторону.","Прогиб в пояснице и разворот таза."],"Лопаточные сведения лёжа":["Лёжа на животе, руки в стороны, лоб над полом.","Сведи лопатки и чуть приподними руки, задержись и опусти.","Плечи тянутся к ушам."],"Супермен":["Лёжа на животе, руки вытянуты вперёд.","Невысоко подними руки, грудь и ноги, плавно опусти.","Задирается голова, рывок поясницей."],"Супермен с паузой":["Как в упражнении «Супермен».","Задержись наверху на 2–3 секунды, дыши.","Задержка дыхания и слишком высокий подъём."],"Тяга локтями к полу лёжа":["Лёжа на спине, локти на полу чуть в стороны от тела.","Дави локтями в пол и приподними лопатки, задержись и опустись.","Подъём тянется головой."],"Обратные снежные ангелы":["Лёжа на животе, руки вдоль тела чуть над полом.","Веди прямые руки через стороны вперёд и обратно.","Руки ложатся на пол, плечи у ушей."],"Жим ногами":["Спина и таз прижаты к сиденью, стопы на платформе на ширине плеч.","Согни ноги, пока таз не начинает отрываться, затем выжми платформу.","Колени резко выпрямляются до щелчка."],"Приседания с гантелью у груди":["Держи гантель вертикально у груди двумя руками.","Присядь между коленями с ровной спиной и встань.","Гантель уезжает вперёд, спина круглится."],"Сгибание ног в тренажёре":["Настрой тренажёр: валик чуть выше пяток, колени у оси.","Плавно согни ноги и медленно верни.","Таз отрывается, вес бросается."],"Приседания со штангой":["Гриф на верхней части спины, не на шее. Стойки и страховочные упоры настроены.","Вдохни, напряги живот, присядь с ровной спиной и встань.","Колени внутрь, округлая спина, нет страховки."],"Румынская тяга":["Стоя, штанга в руках у бёдер, колени чуть согнуты.","Отводи таз назад, веди гриф вдоль ног до середины голени или ниже колен, вернись.","Круглая спина или гриф далеко от ног."],"Выпады с гантелями":["Гантели в опущенных руках.","Шагни, опустись до заднего колена чуть выше пола, оттолкнись и вернись.","Корпус заваливается, колено уходит внутрь."],"Жим в тренажёре от груди":["Рукояти на уровне середины груди, спина прижата.","Выжми вперёд и медленно верни.","Плечи отрываются от спинки."],"Жим гантелей сидя":["Сидя с опорой для спины, гантели у плеч.","Выжми вверх и плавно опусти к плечам.","Сильный прогиб в пояснице."],"Разгибание рук на блоке":["Лицом к блоку, локти прижаты к бокам.","Разогни руки вниз и медленно верни.","Локти гуляют, помогаешь корпусом."],"Жим штанги лёжа":["Лёжа, стопы на полу, лопатки сведены. Нужен страхующий или упоры.","Опусти гриф к середине груди под контролем и выжми. Большой палец обхватывает гриф.","Отбив от груди, отрыв таза, жим без страховки."],"Жим гантелей стоя":["Стоя, гантели у плеч, живот и ягодицы напряжены.","Выжми вверх и плавно опусти.","Прогиб назад, толчок ногами."],"Жим гантелей под углом":["Скамья под углом 30–45°, гантели у груди.","Выжми вверх и медленно опусти.","Гантели падают слишком низко и в стороны."],"Тяга верхнего блока":["Сидя, бёдра под валиком, хват чуть шире плеч.","Тяни рукоять к верху груди, локти вниз. Медленно верни.","Тяга за голову или раскачивание."],"Тяга горизонтального блока":["Сидя, колени чуть согнуты, спина прямая.","Тяни рукоять к животу, своди лопатки, верни.","Раскачивание корпусом."],"Сгибание рук с гантелями":["Стоя, локти у боков, ладони вперёд.","Согни руки и медленно опусти.","Локти уезжают вперёд, рывки спиной."],"Подтягивания":["Вис на перекладине, хват чуть шире плеч.","Опусти лопатки и тянись грудью вверх, пока подбородок не окажется над перекладиной. Медленно вниз.","Рывки и раскачивание. Если не выходит, делай австралийские."],"Тяга штанги в наклоне":["Наклон с ровной спиной, колени чуть согнуты, штанга в опущенных руках.","Тяни гриф к низу живота и медленно опусти.","Круглая спина, рывки корпусом."],"Сгибание рук со штангой":["Стоя, хват снизу на ширине плеч, локти у боков.","Согни руки и медленно опусти.","Отклонение назад."],"Зашагивания на низкую опору":["Перед устойчивой опорой высотой не выше колена.","Поставь всю стопу, поднимись, спустись под контролем.","Толчок задней ногой, шаткая опора."],"Подъёмы на носки":["Стоя, при необходимости держись за опору.","Поднимись на носки, задержись, медленно опустись.","Пружинящие быстрые повторы."],"Выпады в ходьбе":["Стоя, впереди свободное место.","Шагай выпадами, каждый раз опускаясь под контролем.","Короткий шаг, корпус болтается."],"Отжимания от низкой перекладины":["Ладони на прочной низкой перекладине, тело прямой линией.","Опусти грудь к перекладине и выжми. Чем выше опора, тем легче.","Провисает таз."],"Упор на брусьях":["Встань между брусьями и выйди на прямые руки.","Держись, плечи опущены от ушей. Слезай на ноги плавно.","Плечи проваливаются к ушам."],"Отжимания на брусьях":["Упор на прямых руках.","Опускайся, пока плечо не станет почти параллельно полу, и выжми. Боль в плече: стоп.","Слишком глубоко и рывком."],"Австралийские подтягивания":["Вис под низкой перекладиной, пятки на земле, тело прямое.","Тяни грудь к перекладине и медленно опустись.","Таз провисает."],"Вис на перекладине":["Возьмись всей ладонью, под ногами должна быть опора для спуска.","Виси спокойно, плечи чуть опущены, дыши.","Раскачивание и спрыгивание с высоты."],"Лопаточные подтягивания":["Вис на прямых руках.","Не сгибая локти, опусти лопатки вниз, тело чуть поднимется. Вернись.","Сгибаются руки."],"Подтягивания обратным хватом":["Вис, ладони к себе, на ширине плеч.","Подтянись до подбородка над перекладиной и медленно вниз.","Рывки и неполный контроль внизу."],"Подъёмы коленей в висе":["Вис на перекладине без раскачки.","Подними согнутые колени к животу и медленно опусти.","Раскачивание вместо работы живота."],"Тяга резинки к поясу":["Закрепи резинку на надёжной опоре и проверь, что она цела.","Тяни концы к поясу, своди лопатки, медленно верни.","Ненадёжное крепление, плечи вверх."],"Тяга резинки одной рукой":["Резинка на надёжной опоре, один конец в руке.","Тяни локоть назад вдоль тела, верни. Смени руку.","Разворот корпуса."],"Румынская тяга с гантелями":["Гантели у бёдер, колени чуть согнуты.","Отводи таз назад с ровной спиной, веди гантели вдоль ног, вернись.","Круглая спина, приседание вместо наклона."],"Жим гантелей лёжа на полу":["Лёжа на полу, колени согнуты, гантели над грудью.","Опусти, пока локти мягко не коснутся пола, и выжми.","Локти бьются об пол."],"Тяга гантели в наклоне":["Свободная рука на опоре, спина ровная.","Тяни гантель к поясу и медленно опусти. Смени руку.","Разворот корпуса, рывок."],"Тяга двух гантелей в наклоне":["Наклон с ровной спиной, колени чуть согнуты.","Тяни обе гантели к поясу и опусти.","Круглая спина."],"Австралийские подтягивания или вис":["Низкая прочная перекладина. Если есть только высокая, делай вис.","Тяни грудь к перекладине. В висе держись спокойно и считай это за подход.","Провисающий таз, спрыгивание с высоты."],"Планка":["Упор на предплечьях, локти под плечами.","Держи тело прямой линией и дыши. Тяжело: опусти колени.","Таз провисает или задран."],"Мёртвый жук":["Лёжа на спине, руки вверх, колени над тазом.","Опускай противоположные руку и ногу, поясница прижата. Смени сторону.","Поясница отрывается от пола."],"Боковая планка":["Лёжа на боку, локоть под плечом.","Подними таз и держи, потом смени сторону. Тяжело: опирайся на колено.","Таз проседает."],"Прогулка":["Удобная обувь.","Иди в темпе, при котором можно спокойно разговаривать.","Превращать лёгкий день в бег на результат."],"Разминка суставов":["Стоя.","Плавные круги шеей вполсилы, плечами, локтями, тазом, коленями, стопами.","Резкие движения."],"Мягкая растяжка":["После лёгкого разогрева.","Тянись до лёгкого натяжения, держи 20–30 секунд и дыши.","Тянуть через боль, пружинить."]};
+const EN={"Махи гантелями в стороны":["Lateral raises", "Stand, light dumbbells at your sides, elbows slightly bent.", "Raise arms out to shoulder height, lower slowly.", "Too heavy, swinging, shoulders shrugging."],"Махи гантелями перед собой":["Front raises", "Stand, light dumbbells in front of thighs, core tight.", "Raise arms forward to shoulder height, lower slowly.", "Leaning back and jerking."],"Махи гантелями в наклоне":["Bent-over reverse flyes", "Hinge with a flat back, knees soft, light dumbbells down.", "Raise arms out, squeeze shoulder blades, lower slowly.", "Rounded back, jerking."],"Молотковые сгибания":["Hammer curls", "Stand with dumbbells, palms facing each other.", "Curl without moving the elbows, lower slowly.", "Swinging the torso."],"Разгибание ног в тренажёре":["Leg extension", "Back against the pad, knees at the pivot, roller above the feet.", "Extend smoothly, return slowly.", "Jerking, too heavy. Knee pain: stop."],"Сведение рук в тренажёре":["Machine chest fly", "Sit with your back on the pad, handles at chest height.", "Bring hands together, open slowly.", "Letting arms go too far back."],"Боковые выпады":["Side lunges", "Stand tall, feet hip-width.", "Step sideways, sit back into that leg. Return and switch.", "Knee caving, heel lifting."],"Стульчик у стены":["Wall sit", "Back against a wall, feet forward.", "Slide down as far as comfortable and hold. Breathe.", "Knees caving, holding breath."],"Отжимания от стола или дивана":["Incline push-ups", "Hands on the edge of a stable support, body straight.", "Chest to the edge, press up.", "Wobbly support, hips sagging."],"Круги прямыми руками":["Arm circles", "Stand, arms out at shoulder height.", "Small circles forward, half the reps backward.", "Shoulders shrugging."],"Подъёмы Y и T лёжа":["Prone Y-T raises", "Lie face down, forehead off the floor.", "Raise straight arms in a Y, lower, then in a T.", "Craning the neck."],"Пловец лёжа":["Swimmers", "Lie face down, arms forward.", "Alternate lifting opposite arm and leg.", "Jerking, holding breath."],"Приседания":["Squats","Feet shoulder-width, toes slightly out.","Push hips back and go down as far as your back stays straight. Stand up through the whole foot.","Knees caving in or heels lifting."],"Выпады назад":["Reverse lunges","Stand tall, feet hip-width.","Step back and lower until the back knee is just above the floor. Return and switch legs.","Stepping in one line and losing balance."],"Ягодичный мостик":["Glute bridge","Lie on your back, knees bent, feet on the floor.","Lift hips into a straight line from shoulders to knees, squeeze glutes, lower slowly.","Overarching the lower back."],"Болгарские выпады":["Bulgarian split squats","Back to a stable support, rear foot resting on it.","Lower on the front leg until the thigh is almost parallel to the floor, then stand.","Front foot too close, heel lifting."],"Приседания с паузой":["Pause squats","Same as regular squats.","Go down, hold 2 seconds, stand up.","Back relaxing during the pause."],"Мостик на одной ноге":["Single-leg glute bridge","Lie on your back, one foot down, other leg raised.","Lift hips with the working leg, lower slowly. Switch.","Hips tilting to one side."],"Отжимания от стены":["Wall push-ups","Hands on the wall at chest height, feet a bit back.","Bend arms, bring chest to the wall, push away. Body straight.","Hips staying behind."],"Отжимания с колен":["Knee push-ups","On hands and knees, straight line from head to knees.","Lower chest to the floor and press up.","Elbows flaring or lower back sagging."],"Касания плеч в упоре на коленях":["Kneeling shoulder taps","On hands and knees, core tight.","Tap the opposite shoulder, put the hand down, switch.","Hips rocking side to side."],"Отжимания":["Push-ups","Plank on hands slightly wider than shoulders.","Lower chest almost to the floor, elbows about 45° from the body. Press up.","Hips sagging or only the head moving."],"Отжимания уголком":["Pike push-ups","From a push-up position lift hips high, body like an upside-down V.","Lower the top of your head slightly in front of your hands, press up.","Head going straight between hands, elbows flaring."],"Узкие отжимания":["Close-grip push-ups","Plank with hands under the chest, a bit narrower than shoulders.","Lower with elbows close to the body.","Hands touching each other, straining wrists."],"Птица-собака":["Bird dog","On all fours, back flat.","Extend opposite arm and leg, hold a second, switch.","Arching the back or rotating hips."],"Лопаточные сведения лёжа":["Prone shoulder squeezes","Lie face down, arms out, forehead off the floor.","Squeeze shoulder blades, lift arms slightly, lower.","Shoulders creeping to ears."],"Супермен":["Superman","Lie face down, arms forward.","Lift arms, chest and legs a little, lower slowly.","Craning the neck or jerking."],"Супермен с паузой":["Superman hold","Same as Superman.","Hold at the top 2–3 seconds and breathe.","Holding breath, lifting too high."],"Тяга локтями к полу лёжа":["Floor elbow press-backs","Lie on your back, elbows on the floor slightly out.","Drive elbows into the floor to lift shoulder blades, hold, lower.","Leading with the head."],"Обратные снежные ангелы":["Reverse snow angels","Face down, arms by your sides just off the floor.","Sweep straight arms out to overhead and back.","Arms dropping to the floor, shoulders up."],"Жим ногами":["Leg press","Back and hips against the seat, feet shoulder-width on the platform.","Bend until hips are about to lift, then press.","Snapping knees straight."],"Приседания с гантелью у груди":["Goblet squats","Hold a dumbbell upright at the chest.","Squat between your knees with a straight back, stand.","Weight drifting forward, back rounding."],"Сгибание ног в тренажёре":["Leg curl","Pad just above the heels, knees at the pivot.","Curl smoothly, return slowly.","Hips lifting, weight dropping."],"Приседания со штангой":["Barbell back squat","Bar on the upper back, not the neck. Safety pins set.","Breathe in, brace, squat with a straight back, stand.","Knees caving, rounded back, no safeties."],"Румынская тяга":["Romanian deadlift","Stand holding the bar at the thighs, knees soft.","Push hips back, bar close to legs to below the knees, return.","Rounded back or bar drifting away."],"Выпады с гантелями":["Dumbbell lunges","Dumbbells at your sides.","Step, lower the back knee close to the floor, push back.","Torso tipping, knee caving."],"Жим в тренажёре от груди":["Machine chest press","Handles at mid-chest, back against the pad.","Press forward, return slowly.","Shoulders leaving the pad."],"Жим гантелей сидя":["Seated dumbbell press","Seated with back support, dumbbells at shoulders.","Press up, lower smoothly.","Overarching the lower back."],"Разгибание рук на блоке":["Triceps pushdown","Face the cable, elbows at your sides.","Straighten arms down, return slowly.","Elbows moving, using the body."],"Жим штанги лёжа":["Barbell bench press","Lie down, feet planted, shoulder blades back. Use a spotter or safeties.","Lower to mid-chest under control, press. Thumbs around the bar.","Bouncing, hips lifting, no spotter."],"Жим гантелей стоя":["Standing dumbbell press","Stand, dumbbells at shoulders, core and glutes tight.","Press up, lower smoothly.","Leaning back, using the legs."],"Жим гантелей под углом":["Incline dumbbell press","Bench at 30–45°, dumbbells at the chest.","Press up, lower slowly.","Dumbbells dropping too low and wide."],"Тяга верхнего блока":["Lat pulldown","Seated, thighs under the pad, grip a bit wider than shoulders.","Pull to upper chest, elbows down. Return slowly.","Pulling behind the neck or swinging."],"Тяга горизонтального блока":["Seated cable row","Seated, knees soft, back straight.","Pull to the stomach, squeeze shoulder blades, return.","Rocking the torso."],"Сгибание рук с гантелями":["Dumbbell curls","Stand, elbows at sides, palms forward.","Curl up, lower slowly.","Elbows drifting, swinging."],"Подтягивания":["Pull-ups","Hang with a grip slightly wider than shoulders.","Set shoulders down, pull until chin is over the bar. Lower slowly.","Jerking and swinging. Too hard? Do inverted rows."],"Тяга штанги в наклоне":["Barbell row","Hinge with a flat back, knees soft, arms down.","Row to the lower stomach, lower slowly.","Rounded back, jerking."],"Сгибание рук со штангой":["Barbell curls","Stand, underhand shoulder-width grip.","Curl up, lower slowly.","Leaning back."],"Зашагивания на низкую опору":["Low step-ups","Face a stable step no higher than the knee.","Place the whole foot, step up, come down under control.","Pushing off the back leg, wobbly support."],"Подъёмы на носки":["Calf raises","Stand, hold support if needed.","Rise onto toes, pause, lower slowly.","Bouncing fast reps."],"Выпады в ходьбе":["Walking lunges","Stand with clear space ahead.","Walk in lunges, lowering under control.","Short steps, wobbly torso."],"Отжимания от низкой перекладины":["Incline bar push-ups","Hands on a solid low bar, body straight.","Chest to the bar and press. Higher bar is easier.","Hips sagging."],"Упор на брусьях":["Dip bar support hold","Get between the bars onto straight arms.","Hold with shoulders away from ears. Step down gently.","Shoulders shrugging up."],"Отжимания на брусьях":["Dips","Support on straight arms.","Lower until upper arm is almost parallel, press up. Shoulder pain: stop.","Too deep and fast."],"Австралийские подтягивания":["Inverted rows","Hang under a low bar, heels down, body straight.","Pull chest to the bar, lower slowly.","Hips sagging."],"Вис на перекладине":["Dead hang","Full grip, with a foothold to step down.","Hang calmly, breathe.","Swinging or jumping from height."],"Лопаточные подтягивания":["Scapular pull-ups","Hang with straight arms.","Without bending elbows, pull shoulder blades down. Return.","Bending the arms."],"Подтягивания обратным хватом":["Chin-ups","Hang, palms facing you, shoulder-width.","Pull chin over the bar, lower slowly.","Jerking, no control at the bottom."],"Подъёмы коленей в висе":["Hanging knee raises","Hang without swinging.","Raise bent knees to the stomach, lower slowly.","Swinging instead of using the abs."],"Тяга резинки к поясу":["Band row","Anchor the band securely and check it is intact.","Pull to the waist, squeeze shoulder blades, return.","Weak anchor, shoulders up."],"Тяга резинки одной рукой":["Single-arm band row","Band anchored, one end in hand.","Pull the elbow back along the body. Switch.","Twisting the torso."],"Румынская тяга с гантелями":["Dumbbell Romanian deadlift","Dumbbells at thighs, knees soft.","Hips back with a flat back, weights along legs, return.","Rounded back, squatting instead."],"Жим гантелей лёжа на полу":["Dumbbell floor press","Lie on the floor, knees bent, weights over chest.","Lower until elbows touch softly, press.","Elbows banging the floor."],"Тяга гантели в наклоне":["One-arm dumbbell row","Free hand on support, back flat.","Row to the waist, lower slowly. Switch.","Twisting, jerking."],"Тяга двух гантелей в наклоне":["Two-dumbbell row","Hinge with a flat back, knees soft.","Row both to the waist, lower.","Rounded back."],"Австралийские подтягивания или вис":["Inverted rows or hang","A solid low bar. Only a high one? Do a hang.","Pull chest to the bar. For a hang, hold calmly and count it as a set.","Sagging hips, jumping from height."],"Планка":["Plank","On forearms, elbows under shoulders.","Hold a straight line and breathe. Hard? Drop knees.","Hips sagging or too high."],"Мёртвый жук":["Dead bug","On your back, arms up, knees over hips.","Lower opposite arm and leg, lower back down. Switch.","Lower back lifting."],"Боковая планка":["Side plank","On your side, elbow under shoulder.","Lift hips and hold, switch sides. Hard? Use the knee.","Hips dropping."],"Прогулка":["Walk","Comfortable shoes.","Walk at a pace where you can still talk.","Turning a light day into a race."],"Разминка суставов":["Joint warm-up","Stand.","Gentle circles: neck (half range), shoulders, elbows, hips, knees, ankles.","Sharp movements."],"Мягкая растяжка":["Gentle stretching","After a light warm-up.","Stretch to mild tension, hold 20–30 seconds, breathe.","Pushing into pain, bouncing."]};
+const CORE=["Планка","Мёртвый жук","Боковая планка"];
+// дополнительные упражнения, когда времени на тренировку больше
+const FREE={legs:["Боковые выпады","Стульчик у стены"],push:["Отжимания от стола или дивана","Круги прямыми руками"],pull:["Подъёмы Y и T лёжа","Пловец лёжа"]};
+const MORE={home:FREE,bar:FREE,gym:{legs:["Разгибание ног в тренажёре","Подъёмы на носки"],push:["Махи гантелями в стороны","Сведение рук в тренажёре"],pull:["Махи гантелями в наклоне","Молотковые сгибания"]}};
+const WEEK=[[0],[0,3],[0,2,4],[0,1,3,4],[0,1,2,4,5],[0,1,2,3,4,5],[0,1,2,3,4,5,6]];
+const FOOD={"Куриная грудка, готовая":["Chicken breast, cooked",165,31,3.6,0],"Рис отварной":["Rice, boiled",130,2.7,.3,28],"Гречка отварная":["Buckwheat, boiled",110,4,1,21],"Яйцо":["Egg",155,13,11,1.1],"Творог 5%":["Cottage cheese 5%",121,17,5,3],"Молоко 2,5%":["Milk 2.5%",52,2.9,2.5,4.7],"Банан":["Banana",89,1.1,.3,23],"Яблоко":["Apple",52,.3,.2,14],"Хлеб белый":["White bread",265,9,3.2,49],"Овсянка сухая":["Oats, dry",370,13,7,62]};
+let lang=(navigator.language||"ru").startsWith("ru")?"ru":"en",s=null,sel=0,tab="day",armed=false,restEnd=0,form={group:"14-15",goal:"fit",place:"home",gear:[],level:0,days:3,wd:[0,2,4],time:45},summary=null,audio=null;
+const open=new Set();
+try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
+if(s&&s.v!==3)s=null;
+if(s)s.hist=s.hist||{};
+const BUILD=23;
+// перерыв 7 дней и больше после последней тренировки: начинаем полегче
+const lastDate=()=>{if(s.last)return s.last;const d=Object.keys(s.done).map(Number);return d.length?dayDate(Math.max(...d)).toLocaleDateString("sv"):""};
+const comeback=()=>{const l=lastDate();return !!l&&(new Date(today())-new Date(l))/864e5>=7};
+// три «легко» подряд дают варианты сложнее; в зале не включаем: там это штанга без тренера
+const stronger=()=>!!s.boost&&s.level<2&&s.place!=="gym";
+let listOpen=false,timeOpen=false;
+const estMin=l=>Math.round(7+l.reduce((a,[,d])=>a+parse(d).sets*(45+restSec())/60,0));
+// свободное время заполняет растяжка: от 2 до 15 минут
+const stretchMin=l=>Math.min(15,2+Math.max(0,minutes()-estMin(l)));
+const isFuture=i=>dayDate(i).toLocaleDateString("sv")>today();
+let setup=false,updated=false;
+const L=(ru,en)=>lang==="ru"?ru:en;
+const save=()=>{try{localStorage.setItem("fit30",JSON.stringify(s))}catch(e){}};
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toLocaleDateString("sv");
+const exName=n=>lang==="ru"?n:EN[n][0];
+const dose=d=>lang==="ru"?d:d.replace("сек","sec").replace("минут","min");
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function add(parent,...kids){parent.append(...kids);return parent}
+function btn(text,fn,cls){const b=el("button",text,cls);b.type="button";b.onclick=fn;return b}
+function card(...kids){return add(el("section",null,"card"),...kids)}
+function input(id,label,value,onchange){const i=el("input");i.id=id;i.type="number";i.inputMode="decimal";i.min=0;i.placeholder=label;i.setAttribute("aria-label",label);i.value=value||"";i.oninput=()=>onchange(parseFloat(i.value));return i}
+
+const wdNames=()=>L("Пн Вт Ср Чт Пт Сб Вс","Mon Tue Wed Thu Fri Sat Sun").split(" ");
+const weekday=d=>(d.getDay()+6)%7;
+function dayDate(i){const d=new Date(s.start+"T00:00");d.setDate(d.getDate()+i);return d}
+const dateText=d=>d.toLocaleDateString(lang==="ru"?"ru-RU":"en-GB",{day:"numeric",month:"long"});
+// дни недели; у старых программ вычисляются из дня старта, чтобы план не сдвинулся
+const weekDays=()=>s.wd||WEEK[s.days-1].map(o=>(weekday(dayDate(0))+o)%7).sort((a,b)=>a-b);
+function plan(){
+ // не больше 4 силовых дней в неделю подросткам и 5 взрослым
+ const cap=s.age==="teen"?4:5,out=[],wd=weekDays();let n=0;
+ for(let i=0;i<30;i++){
+  const p=wd.indexOf(weekday(dayDate(i)));
+  if(p<0){out.push("rest");continue}
+  const extra=wd.length-cap;
+  if(extra>0&&[3,5,6].slice(0,extra).includes(p)){out.push("light");continue}
+  out.push(wd.length<4?"full":["legs","push","pull"][n++%3]);
+ }
+ return out;
+}
+function pools(){
+ const E={},X={};
+ for(const g in EX[s.place]){E[g]=EX[s.place][g].map(a=>a.slice());X[g]=MORE[s.place][g].slice()}
+ if(s.place==="home"){
+  const gear=s.gear||[],more=(has,g,easy,adv)=>{if(gear.includes(has)){E[g][0].unshift(easy);E[g][1].unshift(adv)}};
+  more("band","pull","Тяга резинки к поясу","Тяга резинки одной рукой");
+  more("db","legs","Приседания с гантелью у груди","Румынская тяга с гантелями");
+  more("db","push","Жим гантелей лёжа на полу","Жим гантелей стоя");
+  more("db","pull","Тяга гантели в наклоне","Тяга двух гантелей в наклоне");
+  more("bar","pull","Австралийские подтягивания или вис","Подтягивания");
+  more("dips","push","Упор на брусьях","Отжимания на брусьях");
+  if(gear.includes("db")){X.push.unshift("Махи гантелями в стороны","Махи гантелями перед собой");X.pull.unshift("Махи гантелями в наклоне","Молотковые сгибания")}
+ }
+ return {E,X};
+}
+const setCount=()=>Math.min(s.goal==="active"?2:[2,3,3,4][s.level],s.group==="46+"?3:4);
+const minutes=()=>s.time||45;
+// сколько упражнений: помещается по времени и растёт на одно каждую неделю
+function exCount(type,i){
+ const fit=Math.floor((minutes()-7)/(setCount()*(45+restSec())/60));
+ const ramp=(s.level>1?9:5+s.level)+Math.floor(i/7);
+ return Math.max(3,Math.min(fit,ramp,type==="full"?9:6));
+}
+function dose1(n,i){
+ const reps=Math.max(5,Math.min(15,[7,9,10,11][s.level]+({muscle:1,loss:3}[s.goal]||0)+Math.floor(i/10)+s.adj-(comeback()||stronger()?2:0)));
+ const hold=Math.max(10,Math.min(45,15+s.level*5+s.adj*3-(comeback()||stronger()?6:0)));
+ return /ланк|Вис|Упор|Стульчик/.test(n)?`${setCount()} × ${hold} сек`:`${setCount()} × ${reps}`;
+}
+function exercises(type,i){
+ if(type==="light")return[["Прогулка","20–30 минут"],["Разминка суставов","5 минут"],["Мягкая растяжка","10 минут"]];
+ const hard=!comeback()&&(s.level>1||stronger())?1:0,{E,X}=pools(),need=exCount(type,i)-1;
+ const queue=g=>{const m=E[g][hard],r=i%m.length;return [...new Set([...m.slice(r),...m.slice(0,r),...X[g]])]};
+ const q=(type==="full"?["legs","push","pull"]:[type]).map(queue),list=[];
+ for(let k=0;list.length<need&&q.some(a=>k<a.length);k++)for(const a of q)if(k<a.length&&list.length<need&&!list.includes(a[k]))list.push(a[k]);
+ return list.concat(CORE[i%3]).map(n=>[n,dose1(n,i)]);
+}
+// всё, что можно добавить с учётом места, инвентаря и опыта
+function catalog(){
+ const {E,X}=pools(),out={};
+ for(const g in E)out[g]=[...new Set([...E[g][0],...(s.level>0?E[g][1]:[]),...X[g]])];
+ out.core=CORE;return out;
+}
+function canAdd(n){
+ const t=plan()[sel];
+ return t!=="rest"&&t!=="light"&&!s.done[sel]&&Object.values(catalog()).some(a=>a.includes(n))&&!todayList(t).some(x=>x[0]===n);
+}
+function addExercise(n){
+ if(!canAdd(n)||todayList(plan()[sel]).length>=10)return false;
+ s.added=s.added||{};(s.added[sel]=s.added[sel]||[]).push(n);save();render();return true;
+}
+function removeExercise(n){s.added[sel]=s.added[sel].filter(x=>x!==n);if(s.cur){delete s.cur.sets[n];delete s.cur.kg[n]}save();render()}
+function openPicker(){
+ const box=$("sheet"),t=plan()[sel],close=()=>{box.hidden=true};box.textContent="";
+ const title=el("h2",L("Добавить упражнение","Add an exercise"));title.id="sheettitle";box.append(title,btn(L("Закрыть","Close"),close));
+ if(todayList(t).length>=10)box.append(el("p",L("Уже 10 упражнений: на сегодня достаточно.","That's 10 exercises: enough for today."),"mute"));
+ else{
+  const names={legs:L("Ноги","Legs"),push:L("Грудь, плечи, трицепс","Chest, shoulders, triceps"),pull:L("Спина и бицепс","Back and biceps"),core:L("Корпус","Core")};
+  for(const [g,a] of Object.entries(catalog())){
+   const chips=el("div",null,"chips");a.filter(canAdd).forEach(n=>chips.append(btn(exName(n),()=>{addExercise(n);close()})));
+   if(chips.children.length)box.append(card(el("h3",names[g]),chips));
+  }
+ }
+ box.hidden=false;box.scrollTop=0;box.querySelector("button").focus();
+}
+const maxSets=(group,age)=>age==="teen"?4:8;
+const timeText=m=>m<60?m+L(" мин"," min"):Math.floor(m/60)+L(" ч"," h")+(m%60?" "+m%60+L(" мин"," min"):"");
+// ползунок времени: 30 минут – 2 часа
+function slider(value,onchange){
+ const out=el("b",timeText(value)),i=el("input");i.type="range";i.id="timerange";i.min=30;i.max=120;i.step=5;i.value=value;
+ i.setAttribute("aria-label",L("Минут на тренировку","Minutes per workout"));
+ i.oninput=()=>{out.textContent=timeText(+i.value);i.setAttribute("aria-valuetext",out.textContent)};
+ i.onchange=()=>onchange(+i.value);
+ return add(el("div"),out,i,add(el("div",null,"line"),el("span",timeText(30),"mute"),Object.assign(el("span",timeText(120),"mute"),{style:"text-align:right"})));
+}
+const restSec=()=>({muscle:90,loss:45,active:60}[s.goal]||(s.level>1?90:60))+(s.group==="36-45"||s.group==="46+"?30:0);
+const goals=age=>[["muscle",L("Рост мышц","Build muscle")],...(age==="adult"?[["loss",L("Похудение","Lose weight")]]:[]),["fit",L("Поддержать форму","Stay in shape")],["active",L("Больше двигаться","Be more active")]];
+const weighted=n=>(s.place==="gym"&&!/Подтягивания/.test(n)&&!/ланк|Мёртвый|Прогулка|Разминка|растяжка/.test(n))||/гантел/i.test(n);
+function todayList(t){
+ if(s.sets[sel])return s.sets[sel];
+ const base=exercises(t,sel),extra=t==="light"?[]:((s.added||{})[sel]||[]).filter(n=>!base.some(x=>x[0]===n)).map(n=>[n,dose1(n,sel)]);
+ return base.concat(extra).map(([n,d])=>[n,t!=="light"&&s.my&&(!comeback()||(s.myAt||{})[n]===today())&&s.my[n]||d]);
+}
+const parse=d=>{const m=d.match(/^(\d+) × (\d+)( сек)?/);return m?{sets:+m[1],reps:m[3]?0:+m[2]}:{sets:1,reps:0}};
+const dayName=t=>({legs:L("Ноги","Legs"),push:L("Грудь, плечи, трицепс","Chest, shoulders, triceps"),pull:L("Спина и бицепс","Back and biceps"),full:L("Всё тело","Full body"),light:L("Лёгкий день","Light day"),rest:L("Отдых","Rest")})[t];
+function streak(){let n=0;const P=plan(),last=Math.max(-1,...Object.keys(s.done).map(Number));for(let i=last;i>=0;i--){if(P[i]==="rest")continue;if(!s.done[i])break;n++}return n}
+
+function helper(name){
+ const d=el("details"),key="h"+name;d.open=open.has(key);d.ontoggle=()=>d.open?open.add(key):open.delete(key);
+ const out=el("p",null,"tip"),chips=el("div",null,"chips");out.hidden=true;
+ const easier={"Отжимания":"Отжимания с колен","Подтягивания":"Австралийские подтягивания","Отжимания на брусьях":"Упор на брусьях","Отжимания с колен":"Отжимания от стены","Болгарские выпады":"Выпады назад"}[name];
+ [[L("Тяжело","Too hard"),L("Сделай меньше повторов или возьми меньший вес, отдохни подольше.","Do fewer reps or use less weight, and rest longer.")+(easier?L(" Замена: "," Swap: ")+exName(easier)+".":"")],
+  [L("Легко","Too easy"),L("Опускайся 3 секунды и держи технику. Оставляй 2–3 повтора в запасе.","Lower for 3 seconds and keep good form. Leave 2–3 reps in reserve.")],
+  [L("Болит","It hurts"),L("Остановись и не делай это упражнение. Скажи взрослому, а если боль не проходит, обратись к врачу.","Stop and skip this exercise. Tell someone you trust, and see a doctor if the pain stays.")],
+  [L("Не получается","Can't get the form"),L("Главная ошибка здесь: ","The common mistake here: ")+(lang==="ru"?TECH[name][2]:EN[name][3])+L(" Сделай медленно без веса перед зеркалом или сними себя на видео."," Try it slowly without weight, in a mirror or on video.")]
+ ].forEach(([q,a])=>chips.append(btn(q,()=>{out.textContent=a;out.hidden=false})));
+ return add(d,el("summary",L("Быстрые советы","Quick tips")),chips,out);
+}
+function technique(name){
+ const d=el("details"),key="t"+name;d.open=open.has(key);d.ontoggle=()=>d.open?open.add(key):open.delete(key);
+ d.append(el("summary",L("Как делать","How to do it")));
+ const t=lang==="ru"?TECH[name]:EN[name].slice(1);
+ [L("Начало","Start"),L("Движение","Movement"),L("Частая ошибка","Common mistake")].forEach((k,j)=>d.append(add(el("p"),el("b",k+": "),t[j])));
+ return d;
+}
+// отсчёт 3, 2, 1 и затем время упражнения
+let work=null;
+function stopWork(){work=null;$("work").hidden=true}
+function startWork(title,secs,done,sides){
+ restEnd=0;$("rest").hidden=true;
+ try{audio=audio||new AudioContext();audio.resume()}catch(e){}
+ work={title,secs,done,sides:sides||1,side:1,from:Date.now()+3000,go:false};
+ const box=$("work"),label=el("span");label.id="worklabel";
+ box.textContent="";box.append(label,el("b"),btn(L("Стоп","Stop"),stopWork));
+ tick();
+}
+function tickWork(){
+ const box=$("work");if(!work){box.hidden=true;return}
+ const now=Date.now(),end=work.from+work.secs*1000,ready=now<work.from;
+ if(now>=end){
+  beep();
+  if(work.side<work.sides){work.side++;work.from=now+5000;work.go=false;return tickWork()}
+  const done=work.done;stopWork();done();return;
+ }
+ if(!ready&&!work.go){work.go=true;beep()}
+ const left=Math.ceil(((ready?work.from:end)-now)/1000);
+ box.hidden=false;
+ $("worklabel").textContent=work.title+" · "+(ready?(work.side>1?L("смени сторону","switch sides"):L("приготовься","get ready")):work.sides>1?L("сторона ","side ")+work.side:L("работаем","go"));
+ box.querySelector("b").textContent=ready?left:`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
+}
+// длительность в секундах для упражнений на время, иначе 0
+const duration=d=>{const a=d.match(/× (\d+) сек/),m=d.match(/(\d+) минут/);return a?+a[1]:m?m[1]*60:0};
+function warmCard(cur){
+ const c=card(el("h3",L("Разминка","Warm-up")));
+ if(cur.warm){c.append(el("p",L("Разминка сделана ✓","Warm-up done ✓"),"mute"));return c}
+ const chips=el("div",null,"chips");
+ [3,4,5].forEach(m=>{const b=btn(m+L(" мин"," min"),()=>{s.warm=m;save();render()});b.setAttribute("aria-pressed",m===(s.warm||5));chips.append(b)});
+ c.append(el("p",L("Ходьба на месте, круги плечами, тазом и коленями, лёгкие приседания.","March in place, circle shoulders, hips and knees, do easy squats."),"mute"),chips,
+  btn(L("Начать разминку","Start warm-up"),()=>{const day=sel;if(!cur.start)cur.start=Date.now();save();startWork(L("Разминка","Warm-up"),(s.warm||5)*60,()=>{if(s&&s.cur&&s.cur.day===day){s.cur.warm=1;save();render()}})},"go"));
+ return c;
+}
+function startRest(){
+ restEnd=Date.now()+restSec()*1000;
+ try{audio=audio||new AudioContext()}catch(e){}
+ tick();
+}
+function beep(){
+ try{navigator.vibrate&&navigator.vibrate(300);const o=audio.createOscillator();o.connect(audio.destination);o.start();o.stop(audio.currentTime+.25)}catch(e){}
+}
+function tick(){
+ tickWork();
+ const box=$("rest");
+ if(restEnd){
+  const left=Math.ceil((restEnd-Date.now())/1000);
+  if(setup){box.hidden=true}
+  else if(left<=0){restEnd=0;box.hidden=true;beep()}
+  else{
+   box.hidden=false;
+   if(box.dataset.lang!==lang){box.dataset.lang=lang;box.textContent="";box.append(el("span",L("Отдых","Rest")),el("b"),btn("+15",()=>{restEnd+=15000;tick()}),btn(L("Дальше","Skip"),()=>{restEnd=0;box.hidden=true}))}
+   box.querySelector("b").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
+  }
+ }
+}
+setInterval(tick,250);
+
+function coolCard(cur,list){
+ const m=stretchMin(list),c=card(el("h3",L(`Заминка и растяжка · ${m} мин`,`Cool-down and stretching · ${m} min`)));
+ if(cur.cool){c.append(el("p",L("✓ Заминка сделана, +10 ★","✓ Cool-down done, +10 ★"),"tip"));return c}
+ c.append(el("p",L("Спокойно походи и мягко потянись, без боли и рывков. По желанию.","Walk slowly and stretch gently, no pain or bouncing. Optional."),"mute"));
+ if(m>2)[L("Задняя поверхность бедра: наклон к вытянутой ноге","Hamstrings: reach toward a straight leg"),L("Передняя поверхность бедра: стоя у опоры, пятку к ягодице","Thighs: hold a support, heel to glute"),L("Ягодицы: лёжа, лодыжку на колено","Glutes: lying, ankle over knee"),L("Грудь и плечи: ладонь на стену, мягко отвернись","Chest and shoulders: palm on wall, turn away gently"),L("Спина: поза ребёнка","Back: child's pose")].forEach(x=>c.append(el("p","• "+x)));
+ if(m>2)c.append(el("p",L("Каждое по 20–30 секунд на сторону, по кругу.","Hold each 20–30 seconds per side, repeat in a circle."),"mute"));
+ c.append(btn(L("Начать заминку · +10 ★","Start cool-down · +10 ★"),()=>{const day=sel;if(!cur.start)cur.start=Date.now();startWork(L("Заминка","Cool-down"),m*60,()=>{if(s&&s.cur&&s.cur.day===day){s.cur.cool=1;save();render()}})}));
+ return c;
+}
+function finish(type,list,feel){
+ const cur=s.cur;let sets=0,reps=0,ton=0;
+ list.forEach(([n,d],j)=>{
+  const p=parse(d),k=cur.sets[n]||0,kg=cur.kg[n];sets+=k;reps+=k*p.reps;
+  if(kg>0&&kg<=500){ton+=kg*k*p.reps;(s.log[n]=s.log[n]||[]).push({day:sel+1,kg,feel})}
+ });
+ const min=Math.max(1,Math.min(180,Math.round((Date.now()-cur.start)/60000)));
+ const h={min,sets,reps,ton:Math.round(ton),feel,xp:sets*10+(cur.warm?20:0)+(cur.cool?10:0)};
+ // калории только для взрослых: MET × вес тела × часы
+ if(s.age==="adult"&&s.body>=30&&s.body<=300)h.kcal=Math.round((type==="light"?3:5)*s.body*min/60);
+ stopWork();playDay=null;s.done[sel]=1;s.sets[sel]=list;s.hist[sel]=h;delete s.cur;
+ s.last=today();
+ if(type!=="light"){
+  s.adj=Math.max(-3,Math.min(4,s.adj+feel));
+  s.easy=feel>0?(s.easy||0)+1:0;
+  if(s.easy>=3)s.boost=1;
+  if(feel<0)s.boost=0;
+ }
+ restEnd=0;$("rest").hidden=true;summary=sel;save();render();scrollTo(0,0);
+}
+function tiles(pairs){const g=el("div",null,"tiles");pairs.forEach(([v,k])=>g.append(add(el("div",null,"tile"),el("b",String(v)),el("span",k,"mute"))));return g}
+function dayStats(h){
+ const a=[[h.min+L(" мин"," min"),L("Время","Time")],[h.sets,L("Подходы","Sets")],[h.reps,L("Повторы","Reps")]];
+ if(h.ton)a.push([h.ton+L(" кг"," kg"),L("Тоннаж","Volume lifted")]);
+ if(h.kcal&&s.age==="adult")a.push(["≈"+h.kcal,L("Ккал, примерно","kcal, estimate")]);
+ return tiles(a);
+}
+// уровни: опыт копится между тренировками и программами
+const LEVEL=150;
+const xpTotal=()=>(s.xpBase||0)+Object.values(s.hist).reduce((a,h)=>a+(h.xp||h.sets*10),0);
+const levelOf=x=>Math.floor(x/LEVEL)+1;
+const rank=l=>[L("Новичок","Rookie"),L("Разгон","Warming up"),L("Ритм","Rhythm"),L("Характер","Grit"),L("Сила","Strength"),L("Чемпион","Champion")][Math.min(5,l-1)];
+function levelCard(){
+ const x=xpTotal(),l=levelOf(x),c=card(add(el("div",null,"lvl"),el("div",String(l),"badge"),add(el("div"),el("h3",L("Уровень ","Level ")+l+" · "+rank(l)),el("p",L(`До следующего: ${l*LEVEL-x} очков`,`${l*LEVEL-x} points to the next one`),"mute"))),
+  add(el("div",null,"bar gold"),Object.assign(el("i"),{style:`width:${(x%LEVEL)/LEVEL*100}%`})));
+ const P=plan(),now=new Date(today()+"T00:00"),week=el("div",null,"week");
+ wdNames().forEach((n,k)=>{
+  const d=new Date(now);d.setDate(d.getDate()-weekday(now)+k);const i=Math.round((d-dayDate(0))/864e5),t=P[i];
+  const cls=s.done[i]?"done":t&&t!=="rest"?"train":"",e=add(el("div",null,cls+(k===weekday(now)?" now":"")),el("span",n),el("b",s.done[i]?"✓":String(d.getDate())));
+  week.append(e);
+ });
+ c.append(week);return c;
+}
+function celebration(h){
+ const x=xpTotal(),up=levelOf(x)>levelOf(x-(h.xp||0)),c=el("section",null,"card hero party");
+ c.append(el("div","★","cup"),el("h2",up?L(`Новый уровень: ${levelOf(x)}!`,`Level ${levelOf(x)} reached!`):L("Тренировка пройдена!","Workout cleared!")),el("div",`+${h.xp} ★`,"big"),el("p",L("Серия тренировок: ","Workout streak: ")+streak()));
+ for(let k=0;k<24;k++){const p=el("i",null,"confetti");p.setAttribute("aria-hidden","true");p.style.cssText=`left:${k*4.1+1}%;background:${["#c9f45c","#5bb8ff","#a691ff","#55d6a8"][k%4]};animation-delay:${(k%7)*.12}s`;c.append(p)}
+ return c;
+}
+function drawDay(box){
+ const P=plan(),t=P[sel],total=P.filter(x=>x!=="rest").length,done=Object.keys(s.done).length;
+ const hero=card(el("p",L(`День ${sel+1} из 30`,`Day ${sel+1} of 30`)+" · "+wdNames()[weekday(dayDate(sel))]+", "+dateText(dayDate(sel))),el("div",dayName(t),"big"),add(el("div",null,"bar"),Object.assign(el("i"),{style:`width:${done/total*100}%`})),
+  el("p",L(`Тренировок: ${done} из ${total} · подряд: ${streak()}`,`Workouts: ${done} of ${total} · streak: ${streak()}`)));
+ hero.classList.add("hero");
+ if(summary===sel&&s.done[sel]&&s.hist[sel])box.append(celebration(s.hist[sel]));
+ box.append(hero);
+ // 30 дней закончились: продолжение
+ const lastDay=P.reduce((a,x,i)=>x!=="rest"?i:a,0);
+ if(s.done[lastDay]||today()>dayDate(29).toLocaleDateString("sv")){
+  const hs=Object.values(s.hist);
+  box.append(card(el("h2",L("30 дней позади!","30 days complete!")),el("p",L(`Выполнено тренировок: ${done} из ${total}. Всего минут: ${hs.reduce((a,h)=>a+h.min,0)}.`,`Workouts done: ${done} of ${total}. Total minutes: ${hs.reduce((a,h)=>a+h.min,0)}.`)),el("p",L("Очки, веса и подстройка нагрузки сохранятся.","Points, weights and load adjustment are kept."),"mute"),btn(L("Следующие 30 дней","Next 30 days"),()=>{
+   s={...s,xpBase:xpTotal(),start:today(),hist:{},done:{},sets:{},added:{}};delete s.cur;sel=0;summary=null;playDay=null;listOpen=false;restEnd=0;stopWork();save();render();scrollTo(0,0);
+  },"go")));
+ }
+ if(t==="rest"){box.append(card(el("p",L("Мышцы восстанавливаются. Выспись и поешь нормально.","Your muscles are recovering. Sleep and eat well."))),levelCard());return}
+ if(s.done[sel]){
+  const h=s.hist[sel],c=card(el("h2",summary===sel?L("Твой результат","Your result"):L("Тренировка выполнена","Workout done")));
+  if(h)c.append(dayStats(h));
+  const next=P.findIndex((x,i)=>i>sel&&x!=="rest"&&!s.done[i]);
+  if(next>=0)c.append(el("p",L("Следующая: ","Next: ")+wdNames()[weekday(dayDate(next))]+", "+dateText(dayDate(next))+" · "+dayName(P[next]),"tip"),btn(L("Посмотреть следующую","See the next one"),()=>{sel=next;summary=null;render()},"go"));
+  box.append(c,levelCard());return;
+ }
+ if(isFuture(sel)||s.last===today()){
+  const ahead=isFuture(sel),c=card(el("h2",ahead?L("Этот день ещё впереди","This day is still ahead"):L("На сегодня хватит","That's enough for today")),el("p",ahead?L("Пока можно только посмотреть, что будет.","For now you can only preview it."):L("Сегодня ты уже тренировался. Эту тренировку можно сделать завтра.","You've already trained today. Do this one tomorrow."),"mute"));
+  todayList(t).forEach(([n,d])=>c.append(el("p",exName(n)+" · "+dose(d))));
+  c.append(btn(L("Вернуться к сегодня","Back to today"),()=>{sel=Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)));render()},"go"));
+  box.append(c);return;
+ }
+ if(!s.cur||s.cur.day!==sel)s.cur={day:sel,sets:{},kg:{},start:0};
+ const cur=s.cur,list=todayList(t);
+ if(playDay===sel){box.textContent="";drawPlay(box,t,list,cur);return}
+  if(comeback())box.append(card(el("h3",L("С возвращением!","Welcome back!")),el("p",L("Начнём полегче: сегодня меньше нагрузка. Вес тоже возьми чуть меньше. Твои настройки вернутся после тренировки.","Let's start easier today, with a bit less weight too. Your own settings return after this workout."),"mute")));
+ else if(stronger()&&t!=="light")box.append(card(el("h3",L("Ты стал сильнее 💪","You got stronger 💪")),el("p",L("Было легко, поэтому теперь упражнения посложнее. Если тяжело, нажми после тренировки «Тяжело».","It felt easy, so the exercises are harder now. If it's too much, tap Hard after the workout."),"mute")));
+ const resume=Object.values(cur.sets).some(v=>v)||cur.warm;
+ box.append(btn(resume?L("▶ Продолжить игру","▶ Resume the game"):L("▶ Начать тренировку","▶ Start workout"),startPlay,"go"));
+ if(t!=="light"){
+  const est=estMin(list),total=est-2+stretchMin(list);
+  const c=card(el("h3",L(`Сегодня примерно ${total} мин`,`About ${total} min today`)),el("p",L(`Упражнений: ${list.length}. Внутри разминка и растяжка ${stretchMin(list)} мин.`,`Exercises: ${list.length}. Includes warm-up and ${stretchMin(list)} min of stretching.`),"mute"));
+  if(minutes()-total>=5)c.append(el("p",L(`Ты выбрал ${timeText(minutes())}, но пока хватит и ${total} мин. Нагрузка будет расти постепенно.`,`You chose ${timeText(minutes())}, but ${total} min is enough for now. The load grows gradually.`),"mute"));
+  if(total-minutes()>=5)c.append(el("p",L("Выйдет дольше выбранного времени: можно закончить раньше.","This runs longer than your time: you can finish early."),"mute"));
+  c.append(btn(timeOpen?L("Скрыть время","Hide time"):L("Изменить время","Change time"),()=>{timeOpen=!timeOpen;render()}));
+  if(timeOpen)c.append(slider(minutes(),m=>{s.time=m;save();render();$("timerange").focus({preventScroll:true})}));
+  box.append(c);
+ }
+ if(s.goal==="loss"&&t!=="light")box.append(card(el("p",L("Цель «похудение»: после тренировки добавь 10–20 минут спокойной ходьбы.","Weight-loss goal: add 10–20 minutes of easy walking after the workout."))));
+ box.append(btn(listOpen?L("Скрыть список","Hide the list"):L(`Список упражнений (${list.length})`,`Exercise list (${list.length})`),()=>{listOpen=!listOpen;render()}));
+ if(listOpen){
+ box.append(el("p",L("Начни с разминки. Нажимай кружок после каждого подхода: включится таймер отдыха. Боль или головокружение: остановись.","Start with the warm-up. Tap a circle after each set to start the rest timer. Pain or dizziness: stop.")+(s.place==="gym"?L(" Вес бери лёгкий, технику покажет тренер."," Keep weights light and ask a coach to check your form.")+(s.age==="teen"?L(" Занимайся только под присмотром."," Train only with adult supervision."):""):""),"mute"));
+  if(t!=="light")box.append(warmCard(cur));
+  list.forEach((x,j)=>box.append(exCard(j,t,list,cur)));
+  if(t!=="light")box.append(btn(L("+ Добавить упражнение","+ Add exercise"),openPicker),coolCard(cur,list));
+  box.append(finishCard(t,list,cur));
+ }
+ if(s.age==="adult"&&!s.body)box.append(card(el("h3",L("Твой вес, кг","Your body weight, kg")),input("body",L("Нужен для расчёта калорий","Used to estimate calories"),"",v=>{if(v>=30&&v<=300){logWeight(v);save()}})));
+ box.append(levelCard());
+}
+// игровой режим не трогает список
+function exCard(j,t,list,cur){
+ const [n,d]=list[j];
+  const p=parse(d),c=card(el("h3",exName(n)),el("p",dose(d),"mute")),row=el("div",null,"sets");
+  for(let k=0;k<p.sets;k++){
+   const b=btn(String(k+1),()=>{
+    const had=cur.sets[n]||0,secs=duration(d),day=sel;
+    if(!cur.start)cur.start=Date.now();
+    const mark=v=>{const c=s&&s.cur;if(!c||c.day!==day)return;const up=v>(c.sets[n]||0);c.sets[n]=v;save();if(up&&t!=="light")startRest();render()};
+    // упражнение на время: подход отмечается сам, когда закончится отсчёт
+    if(secs&&k>=had){save();startWork(exName(n),secs,()=>mark(Math.min(p.sets,(s.cur&&s.cur.sets[n]||0)+1)),n==="Боковая планка"?2:1);return}
+    mark(had===k+1?k:k+1);
+   },k<(cur.sets[n]||0)?"on":"");
+   b.setAttribute("aria-label",L("Подход ","Set ")+(k+1));b.setAttribute("aria-pressed",k<(cur.sets[n]||0));row.append(b);
+  }
+  c.append(row);
+  if(duration(d))c.append(el("p",L("Нажми кружок: 3, 2, 1 и обратный отсчёт.","Tap a circle: 3, 2, 1, then the countdown."),"mute"));
+  if(t!=="light"){
+   const plus=btn("+",()=>openSheet(list,j,t),"plus");plus.id="plus"+j;plus.setAttribute("aria-label",L("Изменить подходы, повторы и вес: ","Change sets, reps and weight: ")+exName(n));row.append(plus);
+   if(cur.kg[n])c.children[1].textContent=dose(d)+` · ${cur.kg[n]} ${L("кг","kg")}`;
+  }
+  if(weighted(n)){
+   const h=s.log[n]||[],last=h[h.length-1];
+   c.append(el("p",!last?L("Вес укажи через «+». Начни с лёгкого.","Add the weight with +. Start light."):L(`Прошлый раз ${last.kg} кг. `,`Last time ${last.kg} kg. `)+(last.feel>0?(s.age==="teen"?L("Было легко: прибавку обсуди с тренером.","It was easy: ask a coach before adding weight."):L("Было легко: попробуй чуть больше.","It was easy: try a bit more.")):last.feel<0?L("Было тяжело: возьми меньше.","It was hard: go lighter."):L("Оставь тот же.","Keep the same.")),"mute"));
+  }
+  c.append(technique(n),helper(n));
+  if(t!=="light"&&(cur.sets[n]||0)<parse(d).sets&&((s.added||{})[sel]||[]).includes(n))c.append(btn(L("Убрать из тренировки","Remove from workout"),()=>removeExercise(n)));
+ // все подходы сделаны: упражнение закрыто, исправить можно только отменой последнего
+ const total=parse(d).sets;
+ if((cur.sets[n]||0)>=total){
+  c.querySelectorAll(".sets button").forEach(b=>b.disabled=true);
+  const plus=c.querySelector(".plus");if(plus)plus.remove();
+  c.append(el("p",L("✓ Выполнено","✓ Completed"),"tip"),btn(L("Нажал случайно? Отменить последний подход","Tapped by mistake? Undo the last set"),()=>{cur.sets[n]=total-1;restEnd=0;$("rest").hidden=true;save();render()}));
+ }
+ return c;
+}
+function finishCard(t,list,cur){
+ const note=el("p",null,"mute"),row=el("div",null,"chips");note.setAttribute("role","status");
+ const more=el("div");
+ [[L("Легко","Easy"),1],[L("Нормально","OK"),0],[L("Тяжело","Hard"),-1]].forEach(([name,v])=>row.append(btn(name,()=>{
+  if(list.every(([n,d])=>(cur.sets[n]||0)>=parse(d).sets))return finish(t,list,v);
+  if(!list.some(([n])=>cur.sets[n])){note.textContent=L("Отметь хотя бы один подход.","Mark at least one set.");return}
+  note.textContent=L("Не все подходы отмечены. Это нормально: можно сохранить сделанное.","Not all sets are marked. That's fine: you can save what you did.");
+  // неполная тренировка не повышает нагрузку
+  more.textContent="";more.append(btn(L("Закончить, как есть","Finish as is"),()=>finish(t,list,Math.min(0,v))));
+ },"go")));
+  const fc=card(el("h3",L("Как прошло? Нажми, чтобы закончить","How was it? Tap to finish")),row,note,more);fc.id="finish";return fc;
+}
+// игровой режим: одно задание на экран
+let playDay=null,skipped=new Set(),shown=null,cleared="";
+function startPlay(){playDay=sel;skipped=new Set();shown=null;cleared="";render();scrollTo(0,0)}
+function drawPlay(box,t,list,cur){
+ const steps=[...(t==="light"?[]:[{key:"warm",done:!!cur.warm}]),...list.map(([n,d],j)=>({key:n,j,done:(cur.sets[n]||0)>=parse(d).sets}))];
+ const done=steps.filter(x=>x.done).length,points=list.reduce((a,[n])=>a+(cur.sets[n]||0)*10,0)+(cur.warm?20:0)+(cur.cool?10:0);
+ let open=steps.filter(x=>!x.done&&!skipped.has(x.key));
+ if(!open.length){skipped.clear();open=steps.filter(x=>!x.done)}
+ const step=open[0],key=step?step.key:"end";
+ if(shown!==key){
+  const prev=steps.find(x=>x.key===shown);cleared=prev&&prev.done?(prev.key==="warm"?L("Разминка","Warm-up"):exName(prev.key)):"";
+  const moved=shown!==null;shown=key;if(moved)setTimeout(()=>scrollTo(0,0));
+ }
+ const top=card(el("p",step?L(`Задание ${steps.indexOf(step)+1} из ${steps.length}`,`Quest ${steps.indexOf(step)+1} of ${steps.length}`):L("Все задания пройдены","All quests cleared")),
+  el("div",`★ ${points}`,"big"),add(el("div",null,"bar"),Object.assign(el("i"),{style:`width:${done/steps.length*100}%`})));
+ top.classList.add("hero");box.append(top);
+ if(cleared){const m=el("p",L("✓ Пройдено: ","✓ Cleared: ")+cleared,"tip");m.setAttribute("role","status");box.append(m)}
+ if(step){
+  const c=step.key==="warm"?warmCard(cur):exCard(step.j,t,list,cur);box.append(c);
+  if(open.length>1)box.append(btn(L("Пропустить пока","Skip for now"),()=>{stopWork();skipped.add(step.key);render()}));
+ }else box.append(...(t==="light"?[]:[coolCard(cur,list)]),finishCard(t,list,cur));
+ if(step&&list.some(([n])=>cur.sets[n]))box.append(btn(L("Закончить раньше","Finish early"),()=>{stopWork();playDay=null;listOpen=true;render();document.querySelector("#finish").scrollIntoView()}));
+ box.append(btn(L("Показать весь список","Show the full list"),()=>{playDay=null;listOpen=true;render()}));
+}
+function openSheet(list,j,t){
+ const [n,d]=list[j],cur=s.cur,sec=/сек/.test(d),box=$("sheet");
+ let sets=parse(d).sets,reps=+d.match(/× (\d+)/)[1],kg=cur.kg[n]||(s.log[n]&&s.log[n].length?s.log[n][s.log[n].length-1].kg:"");
+ const close=()=>{box.hidden=true;const p=$("plus"+j);if(p)p.focus()};
+ const stepper=(title,get,set,min,max,by)=>{
+  const out=el("output",String(get())),go=x=>{set(Math.max(min,Math.min(max,get()+x)));out.textContent=get()};
+  const down=btn("−",()=>go(-by)),up=btn("+",()=>go(by));down.setAttribute("aria-label",title+" −");up.setAttribute("aria-label",title+" +");
+  return card(el("h3",title),add(el("div",null,"step"),down,out,up));
+ };
+ box.textContent="";
+ const title=el("h2",exName(n));title.id="sheettitle";
+ box.append(title,stepper(L("Подходы","Sets"),()=>sets,v=>sets=v,1,maxSets(s.group,s.age),1),
+  sec?stepper(L("Секунды","Seconds"),()=>reps,v=>reps=v,10,s.age==="teen"?45:90,5):stepper(L("Повторы","Reps"),()=>reps,v=>reps=v,3,s.age==="teen"?15:30,1));
+ if(weighted(n)){
+  const i=input("sheetkg",L("Общий вес, кг","Total weight, kg"),kg,v=>kg=v);
+  const go=x=>{kg=Math.max(0,Math.min(500,(+kg||0)+x));i.value=kg||""};
+  const down=btn("−",()=>go(-2.5)),up=btn("+",()=>go(2.5));down.setAttribute("aria-label",L("Вес −","Weight −"));up.setAttribute("aria-label",L("Вес +","Weight +"));
+  box.append(card(el("h3",L("Общий вес, кг","Total weight, kg")),add(el("div",null,"step"),down,i,up)));
+ }
+ if(s.age!=="teen")box.append(el("p",L("Больше 5 подходов на упражнение обычно не нужно: добавляй, только если успеваешь восстанавливаться.","More than 5 sets per exercise is rarely needed: add them only if you recover well."),"mute"));
+ if(s.age==="teen")box.append(el("p",L("Вес и повторы увеличивай понемногу и не работай до отказа.","Add weight and reps gradually and never train to failure."),"mute"));
+ box.append(btn(L("Сохранить","Save"),()=>{
+  const nd=`${sets} × ${reps}${sec?" сек":""}`;s.my=s.my||{};s.my[n]=nd;(s.myAt=s.myAt||{})[n]=today();
+  if((cur.sets[n]||0)>sets)cur.sets[n]=sets;
+  if(kg>0&&kg<=500)cur.kg[n]=+kg;else delete cur.kg[n];
+  save();render();close();
+ },"go"),btn(L("Отмена","Cancel"),close));
+ box.hidden=false;box.scrollTop=0;box.querySelector("button").focus();
+}
+addEventListener("keydown",e=>{if(e.key==="Escape")$("sheet").hidden=true});
+function drawPlan(box){
+ const g=el("div"),P=plan();g.id="grid";
+ wdNames().forEach(n=>g.append(el("span",n,"mute")));
+ for(let k=0;k<weekday(dayDate(0));k++)g.append(el("span"));
+ const now=today();
+ P.forEach((t,i)=>{const d=dayDate(i),b=btn(String(d.getDate()),()=>{sel=i;summary=null;tab="day";render()},(s.done[i]?"done":t==="rest"?"":"train")+(i===sel?" sel":""));
+  if(d.toLocaleDateString("sv")===now){b.classList.add("now");b.setAttribute("aria-current","date")}
+  b.setAttribute("aria-label",`${dateText(d)}, ${L("день","day")} ${i+1}: ${dayName(t)}`);g.append(b)});
+ box.append(card(el("h2",L("План на 30 дней","30-day plan")),el("p",`${dateText(dayDate(0))} – ${dateText(dayDate(29))}`,"mute"),g,el("p",L("Фиолетовые дни: тренировка. Зелёные: выполнено. Сегодня подчёркнуто.","Purple days: workout. Green: done. Today is underlined."),"mute")));
+}
+function calendar(time){
+ const [h,m]=time.split(":"),pad=n=>String(n).padStart(2,"0"),d0=new Date(s.start+"T00:00"),code=["SU","MO","TU","WE","TH","FR","SA"],dates=[];
+ plan().forEach((t,i)=>{if(t!=="rest"){const d=new Date(d0);d.setDate(d.getDate()+i);dates.push(d)}});
+ const f=d=>`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${h}${m}00`;
+ return "https://calendar.google.com/calendar/render?"+new URLSearchParams({action:"TEMPLATE",text:L("Тренировка","Workout"),dates:`${f(dates[0])}/${f(dates[0])}`,recur:`RRULE:FREQ=WEEKLY;BYDAY=${[...new Set(dates.map(d=>code[d.getDay()]))].join(",")};COUNT=${dates.length}`});
+}
+function drawStats(box){
+ const hs=Object.values(s.hist),sum=k=>hs.reduce((a,h)=>a+(h[k]||0),0),n=Object.keys(s.done).length;
+ const all=[[n,L("Тренировки","Workouts")],[streak(),L("Подряд","Streak")],[sum("min")+L(" мин"," min"),L("Всего времени","Total time")],[sum("ton")+L(" кг"," kg"),L("Общий тоннаж","Total volume")]];
+ if(s.age==="adult")all.push(["≈"+sum("kcal"),L("Ккал всего","Total kcal")]);
+ box.append(card(el("h2",L("Мой прогресс","My progress")),tiles(all)));
+ box.append(bodyCard());
+ const total=plan().filter(x=>x!=="rest").length,aw=el("div",null,"tiles");
+ [[1,L("Первый шаг","First step")],[3,L("Разогрелся","Warmed up")],[7,L("Привычка","Habit")],[total,L("Весь план","Whole plan")]].forEach(([need,name])=>{const got=n>=need;aw.append(add(el("div",null,got?"tile":"card"),el("b",got?"★":"☆"),el("p",name),el("p",got?L("Получено","Unlocked"):`${n} / ${need}`,"mute")))});
+ box.append(card(el("h2",L("Достижения","Achievements")),aw));
+ const w=card(el("h2",L("Рабочие веса","Working weights"))),names=Object.keys(s.log);
+ if(!names.length)w.append(el("p",L("Впиши вес во время тренировки, и здесь появится история.","Enter a weight during a workout to see history here."),"mute"));
+ names.forEach(x=>w.append(el("h3",exName(x)),el("p",s.log[x].map(y=>L(`день ${y.day}: ${y.kg} кг`,`day ${y.day}: ${y.kg} kg`)).join(" → "),"mute")));
+ box.append(w);
+ const time=el("input"),a=el("a",L("Добавить в Google Календарь","Add to Google Calendar"));time.type="time";time.id="time";time.value="18:00";time.setAttribute("aria-label",L("Время тренировки","Workout time"));
+ a.target="_blank";a.rel="noopener";a.href=calendar(time.value);time.onchange=()=>{if(time.value)a.href=calendar(time.value)};
+ box.append(card(el("h2",L("Напоминания","Reminders")),el("p",L("Выбери время, сохрани событие и включи уведомление.","Pick a time, save the event and turn on notifications."),"mute"),time,a));
+ box.append(btn(armed?L("Нажми ещё раз: прогресс сотрётся","Tap again to erase progress"):L("Начать заново","Start over"),()=>{if(!armed){armed=true;render();return}armed=false;s=null;playDay=null;turns.length=0;restEnd=0;stopWork();$("rest").hidden=true;try{localStorage.removeItem("fit30")}catch(e){}render()}));
+}
+function drawFood(box){
+ const items=s.food[today()]||[],sum=[0,0,0,0];items.forEach(x=>x.v.forEach((v,i)=>sum[i]+=v));
+ const food=n=>lang==="ru"?n:FOOD[n][0];
+ const c=card(el("h2",L("Еда за сегодня","Food today")),tiles([[Math.round(sum[0]),L("ккал","kcal")],[Math.round(sum[1]),L("белки, г","protein, g")],[Math.round(sum[2]),L("жиры, г","fat, g")],[Math.round(sum[3]),L("углеводы, г","carbs, g")]]));
+ let pick=Object.keys(FOOD)[0],grams=0;
+ const chips=el("div",null,"chips");
+ Object.keys(FOOD).forEach(n=>{const b=btn(food(n),()=>{pick=n;[...chips.children].forEach(x=>x.setAttribute("aria-pressed",x===b))});b.setAttribute("aria-pressed",n===pick);chips.append(b)});
+ const g=input("grams",L("Граммы","Grams"),"",v=>grams=v);
+ c.append(chips,g,btn(L("Добавить","Add"),()=>{if(!(grams>0&&grams<=3000))return g.focus();(s.food[today()]=items).push({k:pick,g:grams,v:FOOD[pick].slice(1).map(x=>x*grams/100)});save();render()},"go"));
+ items.forEach((x,i)=>c.append(btn(L("Убрать: ","Remove: ")+(x.k?`${food(x.k)}, ${x.g} ${L("г","g")}`:x.n),()=>{items.splice(i,1);save();render()})));
+ c.append(el("p",L("Значения приблизительные. Оценка по фото пока не подключена.","Values are approximate. Photo recognition is not connected yet."),"mute"));
+ box.append(c);
+}
+function fillForm(){if(!s)return;form={group:s.group||(s.age==="teen"?"16-17":"18-25"),goal:s.goal||"fit",place:s.place,gear:[...(s.gear||[])],level:s.level,days:s.days,wd:[...weekDays()],time:s.time||45,height:s.height,weight:s.body,target:s.target}}
+function closeSetup(){setup=false;updated=false;if(s){s.build=BUILD;save()}render();scrollTo(0,0)}
+function checkBody(goal,height,weight,target){
+ const bad=(v,a,b)=>v&&!(v>=a&&v<=b);
+ if(bad(height,120,230))return L("Проверь рост: от 120 до 230 см.","Check your height: 120–230 cm.");
+ if(bad(weight,30,300)||bad(target,30,300))return L("Проверь вес: от 30 до 300 кг.","Check your weight: 30–300 kg.");
+ if(!target||(goal!=="muscle"&&goal!=="loss"))return "";
+ if(!weight||!height)return L("Для цели по весу укажи рост и текущий вес.","Enter height and current weight to set a weight goal.");
+ const bmi=target/(height/100)**2;
+ if(goal==="muscle"&&target<=weight)return L("Для набора цель должна быть больше текущего веса.","To gain, the goal must be above your current weight.");
+ if(goal==="loss"&&target>=weight)return L("Для похудения цель должна быть меньше текущего веса.","To lose, the goal must be below your current weight.");
+ if(goal==="loss"&&bmi<18.5)return L("Такой вес слишком низкий для твоего роста. Выбери цель выше или обсуди это с врачом.","That weight is too low for your height. Choose a higher goal or talk to a doctor.");
+ if(goal==="muscle"&&bmi>32)return L("Эта цель очень высокая для твоего роста. Выбери ближе или обсуди с врачом.","That goal is very high for your height. Choose a closer one or ask a doctor.");
+ return "";
+}
+function field(id,title,obj,key){return add(el("label"),el("span",title,"mute"),input(id,title,obj[key],v=>{obj[key]=v}))}
+function logWeight(kg){s.w0=s.w0||(s.weights&&s.weights.length?s.weights[0].kg:s.body||kg);s.body=kg;s.weights=(s.weights||[]).filter(w=>w.date!==today());s.weights.push({date:today(),kg})}
+function bodyCard(){
+ const c=card(el("h2",L("Тело","Body"))),w=s.weights||(s.body?[{date:s.start,kg:s.body}]:[]),goal=s.age==="adult"&&(s.goal==="muscle"||s.goal==="loss");
+ const last=w.length?w[w.length-1].kg:0;
+ if(last){
+  const a=[[last+L(" кг"," kg"),L("Сейчас","Now")]];
+  const diff=Math.round((last-(s.w0||w[0].kg))*10)/10;a.push([(diff>0?"+":"")+diff+L(" кг"," kg"),L("С начала","Since start")]);
+  if(s.target&&goal){const left=Math.max(0,Math.round((s.goal==="muscle"?s.target-last:last-s.target)*10)/10);a.push([s.target+L(" кг"," kg"),L("Цель","Goal")],[left?left+L(" кг"," kg"):"★",left?L("Осталось","To go"):L("Цель достигнута","Goal reached")])}
+  c.append(tiles(a));
+ }
+ if(s.height){
+  const grown=Math.round((s.height-(s.h0||s.height))*10)/10;
+  c.append(tiles([[s.height+L(" см"," cm"),L("Рост","Height")],[(grown>0?"+":"")+grown+L(" см"," cm"),L("Рост с начала","Height since start")]]));
+ }
+ if(w.length>1){
+  const v=w.map(x=>x.kg),lo=Math.min(...v)-1,hi=Math.max(...v)+1,ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),line=document.createElementNS(ns,"polyline");
+  svg.setAttribute("viewBox","0 0 300 100");svg.setAttribute("role","img");svg.setAttribute("aria-label",L("График веса","Weight chart"));
+  line.setAttribute("points",v.map((k,i)=>`${5+i*290/(v.length-1)},${95-(k-lo)/(hi-lo)*90}`).join(" "));
+  line.setAttribute("fill","none");line.setAttribute("stroke","var(--accent)");line.setAttribute("stroke-width","3");
+  svg.append(line);c.append(svg,el("p",`${w[0].date}: ${v[0]} → ${w[w.length-1].date}: ${v[v.length-1]}`,"mute"));
+ }
+ const f={height:s.height,weight:"",target:s.target},msg=el("p",null,"mute");msg.setAttribute("role","status");
+ c.append(field("w2",L("Вес сегодня, кг","Today's weight, kg"),f,"weight"),field("h2in",L("Рост, см","Height, cm"),f,"height"));
+ if(goal)c.append(field("t2",L("Цель по весу, кг","Goal weight, kg"),f,"target"));
+ c.append(btn(L("Сохранить","Save"),()=>{
+  const e=checkBody(s.goal,f.height,f.weight||last,f.target);if(e){msg.textContent=e;return}
+  if(!s.weights&&w.length)s.weights=w;
+  s.h0=s.h0||s.height||f.height||0;s.height=f.height||0;s.target=goal?f.target||0:0;if(f.weight)logWeight(f.weight);save();render();
+ },"go"),msg);
+ return c;
+}
+function drawForm(box){
+ const age=form.group.startsWith("1")&&parseInt(form.group)<18?"teen":"adult";
+ if(age==="teen"&&form.goal==="loss")form.goal="fit";
+ const group=(title,key,options,multi)=>{
+  const chips=el("div",null,"chips");
+  options.forEach(([v,name])=>{const on=multi?form[key].includes(v):form[key]===v,b=btn(name,()=>{form[key]=multi?(on?form[key].filter(x=>x!==v):[...form[key],v]):v;render()});b.setAttribute("aria-pressed",on);chips.append(b)});
+  return card(el("h3",title),chips);
+ };
+ const hero=card(el("div",L("30 дней, чтобы втянуться","30 days to build the habit"),"big"),el("p",L("Дом, зал или турники. С 14 лет. Это не медицинская рекомендация.","Home, gym or bars. Ages 14+. This is not medical advice.")));hero.classList.add("hero");
+ if(s)box.append(card(el("h3",updated?L("Приложение обновилось","The app was updated"):L("Начальный экран","Start screen")),el("p",L("Можно продолжить свою программу или составить новую. Новая сотрёт отметки о тренировках, а вес и рабочие веса сохранятся.","Continue your plan or build a new one. A new plan clears completed workouts but keeps body weight and working weights."),"mute"),btn(L("Продолжить программу","Continue my plan"),closeSetup,"go")));
+ box.append(hero,group(L("Возраст","Age"),"group",[["14-15","14–15"],["16-17","16–17"],["18-25","18–25"],["26-35","26–35"],["36-45","36–45"],["46+","46+"]]),
+  group(L("Цель","Goal"),"goal",goals(age)),
+  card(el("h3",L("Твои параметры","Your body")),el("p",L("Можно пропустить и указать позже во вкладке «Прогресс».","You can skip this and add it later under Progress."),"mute"),field("fh",L("Рост, см","Height, cm"),form,"height"),field("fw",L("Вес, кг","Weight, kg"),form,"weight"),
+   ...(age!=="adult"?[]:form.goal==="muscle"?[field("ft",L("До скольки кг хочешь набрать?","What weight do you want to reach?"),form,"target")]:form.goal==="loss"?[field("ft",L("До скольки кг хочешь похудеть?","What weight do you want to get down to?"),form,"target")]:[])),
+  group(L("Где тренируешься","Where you train"),"place",[["home",L("Дома","Home")],["gym",L("В зале","Gym")],["bar",L("На турниках","Outdoor bars")]]));
+ if(form.place==="home")box.append(group(L("Что есть дома","Home equipment"),"gear",[["bar",L("Турник","Pull-up bar")],["dips",L("Брусья","Dip bars")],["db",L("Гантели","Dumbbells")],["band",L("Резинка","Band")]],true));
+ box.append(group(L("Опыт","Experience"),"level",[[0,L("С нуля","New")],[1,L("1–6 месяцев","1–6 months")],[2,L("6–18 месяцев","6–18 months")],[3,L("От 18 месяцев","18+ months")]]),
+  (()=>{const c=group(L("В какие дни тренируешься","Which days you train"),"wd",wdNames().map((n,i)=>[i,n]),true);c.append(el("p",L("Тренировок в неделю: ","Workouts per week: ")+form.wd.length,"mute"));return c})(),
+  card(el("h3",L("Время на тренировку","Time per workout")),slider(form.time||45,m=>{form.time=m})));
+ const label=el("label",null,"check"),ok=el("input"),msg=el("p",null,"mute");ok.type="checkbox";ok.id="ok";ok.checked=!!form.ok;ok.onchange=()=>form.ok=ok.checked;msg.setAttribute("role","status");
+ label.append(ok,L("Нет травм и болезней, требующих совета врача. Если мне меньше 18, родители разрешили","I have no injuries or conditions that need a doctor's advice. If I'm under 18, my parents agreed"));
+ box.append(card(label,btn(L("Составить программу","Build my plan"),()=>{
+  if(!ok.checked){msg.textContent=L("Отметь пункт выше. Если есть сомнения, спроси врача или родителей.","Tick the box above. If unsure, ask a doctor or your parents.");return}
+  const target=age==="adult"&&(form.goal==="muscle"||form.goal==="loss")?form.target||0:0;
+  if(!form.wd.length){msg.textContent=L("Выбери хотя бы один день недели.","Pick at least one weekday.");return}
+  const bad=checkBody(form.goal,form.height,form.weight,target);if(bad){msg.textContent=bad;return}
+  const old=s||{},xpBase=s?xpTotal():0;
+  s={v:3,xpBase,build:BUILD,start:today(),log:old.log||{},food:old.food||{},hist:{},my:{},gear:form.gear,age,group:form.group,goal:form.goal,place:form.place,level:form.level,days:form.wd.length,wd:[...form.wd].sort((a,b)=>a-b),time:form.time,adj:old.level===form.level?old.adj||0:0,last:s?lastDate():"",boost:old.level===form.level&&old.place===form.place?old.boost||0:0,done:{},sets:{}};
+  s.height=form.height||0;s.h0=old.h0||old.height||s.height;s.target=target;s.weights=old.weights||[];s.w0=old.w0;s.body=old.body;if(form.weight)logWeight(form.weight);
+  setup=false;updated=false;turns.length=0;restEnd=0;stopWork();playDay=null;sel=0;tab="day";summary=null;save();render();scrollTo(0,0);
+ },"go"),msg));
+}
+let sample=null,dict=null,busy=false,listening=false,voice=false,status="";
+const turns=[];
+const ready=(async()=>{try{if(window.claude){sample=await window.claude.use("sample");dict=await window.claude.use("dictation")}}catch(e){}
+// вне Claude: распознавание речи самого браузера, если оно есть
+ if(!dict)dict=browserDictation();
+ if(dict){dict.onFinal(({text})=>{const i=$("ask");if(i)i.value=(i.value+text).trimStart()});dict.onState(({state})=>{const was=listening;listening=state!=="idle";orbState();if(was&&!listening){const i=$("ask");if(i&&i.value.trim())send(i.value,true)}})}})();
+function browserDictation(){
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R||window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)return null;
+ let rec=null,final=()=>{},state=()=>{};
+ return {onFinal:f=>final=f,onState:f=>state=f,
+  start:()=>new Promise((ok,no)=>{try{rec=new R();rec.lang=lang==="ru"?"ru-RU":"en-US";
+   rec.onstart=()=>{state({state:"listening"});ok()};
+   rec.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++)if(e.results[k].isFinal)final({text:" "+e.results[k][0].transcript})};
+   rec.onerror=e=>{status=L("Микрофон не сработал. Надиктуй с клавиатуры телефона","The mic didn't work. Use your keyboard's microphone");orbState();no({code:e.error==="not-allowed"?"not_granted":"failed"})};
+   rec.onend=()=>state({state:"idle"});rec.start()}catch(e){no({code:"unavailable"})}}),
+  stop:async()=>{if(rec)rec.stop()}};
+}
+function orbState(){const o=$("big");if(!o)return;o.className="orb"+(listening?" live":busy?" think":"");$("hint").textContent=status||(listening?L("Слушаю. Нажми круг, когда закончишь","Listening. Tap the circle when done"):busy?L("Думаю…","Thinking…"):dict?L("Нажми круг и говори","Tap the circle and talk"):L("Напиши вопрос или надиктуй через микрофон на клавиатуре","Type, or dictate with your keyboard's microphone"))}
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang==="ru"?"ru-RU":"en-US";speechSynthesis.speak(u)}catch(e){}}
+// поиск упражнения в вопросе, даже в другом падеже
+function findEx(q){
+ const x=q.toLowerCase().replace(/ё/g,"е");
+ if(/мах[иоа]/.test(x))return /наклон/.test(x)?"Махи гантелями в наклоне":/перед|вперед/.test(x)?"Махи гантелями перед собой":"Махи гантелями в стороны";
+ const stem=w=>w.slice(0,Math.max(3,Math.min(5,w.length-1)));
+ const hit=name=>{const w=name.toLowerCase().replace(/ё/g,"е").split(/[\s-]+/).filter(v=>v.length>2);return w.every(v=>x.includes(stem(v)))?w.join("").length:0};
+ let best=null,score=0;
+ for(const k in TECH){const v=Math.max(hit(k),hit(EN[k][0]));if(v>score){best=k;score=v}}
+ return best;
+}
+// готовые ответы, когда нейросеть недоступна
+const words=x=>" "+x.replace(/[^a-zа-я0-9]+/g," ").trim()+" ";
+// боль и тревожные признаки: проверяются раньше всего
+function isPain(x){
+ const w=words(x);
+ if(/ (боль|боли|болью|болей|болит|болят|болел|болела|болело|болели|болеть|больно|заболел\S*|разболел\S*|побалива\S*|болезнен\S*) /.test(w))return true;
+ if(/крепатур|мышц\S* (ноют|ноет)/.test(w))return false;
+ return / (ноет|ноют|травм\S*|кружит\S*|головокруж\S*|тошн\S*|мутит|обморок\S*|онемел\S*|немеет|опух\S*|отек\S*|потянул\S*|растянул\S*|защемил\S*|hurts?|hurting|pain\S*|dizz\S*|injur\S*|faint\S*|numb) /.test(w)||/темне\S* в глазах|в глазах (по)?темне|(трудно|тяжело|не могу) дышать|колет в (груди|боку)|сердце (колет|давит)|chest pain|can t breathe/.test(w);
+}
+function topic(x){
+ const teen=s.age==="teen",w=words(x);
+ if(/ (план|плане|плана|расписани\S*|plan|schedule) /.test(w))return L("Все 30 дней видны во вкладке «План». Нажми на дату, чтобы посмотреть тренировку.","All 30 days are on the Plan tab. Tap a date to preview it.");
+ if(/ (калори\S*|кбжу|calor\S*) /.test(w))return teen?L("Считать калории тебе не нужно. Ешь регулярно и досыта.","You don't need to count calories. Eat regularly and enough."):L("Калории и БЖУ записывай во вкладке «Еда». Значения там приблизительные.","Log calories and macros on the Food tab. Values are approximate.");
+ if(/дыш|дыхан|breath/.test(x))return L("Выдыхай на усилии (когда встаёшь или выжимаешь), вдыхай, когда опускаешься. Не задерживай дыхание, в планке дыши ровно.","Breathe out on the effort, in on the way down. Don't hold your breath; in planks breathe steadily.");
+ if(/крепатур|мышц.* (ноют|тянет)|sore/.test(x))return L("Лёгкая ломота в мышцах через день-два бывает после непривычной нагрузки. Помогают сон, спокойная ходьба и лёгкая тренировка. Если боль резкая, в суставе, с отёком или не проходит, не тренируйся и обратись к врачу.","Mild soreness a day or two later is normal after new work. Sleep and easy walking help. Sharp or joint pain, swelling or pain that stays: stop and see a doctor.");
+ if(/размин|разогрев|warm/.test(x))return L("Разминка 3–5 минут: ходьба на месте, круги плечами, тазом и коленями, лёгкие приседания. Потом первый подход делай спокойно.","Warm up 3–5 minutes: march, circle shoulders, hips and knees, easy squats. Take the first set easy.");
+ if(/растяж|заминк|stretch|cool/.test(x))return L("После тренировки походи и потяни заднюю и переднюю часть бедра, ягодицы, грудь и спину: по 20–30 секунд, без боли и рывков.","After training walk a bit and stretch hamstrings, thighs, glutes, chest and back, 20–30 seconds each, no pain or bouncing.");
+ if(/отдых|отдыха|rest/.test(x))return L(`Отдыхай между подходами около ${restSec()} секунд. Если не отдышался, подожди ещё. Дни отдыха тоже нужны.`,`Rest about ${restSec()} seconds between sets, longer if still out of breath. Rest days matter too.`);
+ if(/подход|повтор|сколько раз|sets|reps/.test(x))return L("Делай столько, сколько указано в карточке упражнения. Оставляй 2–3 повтора в запасе. Изменить можно кнопкой «+».","Do what the exercise card says, keeping 2–3 reps in reserve. Use + to change it.");
+ if(/ (вес|веса|весом) |сколько кг|гантел\S* (брать|взять|выбрать)|how heavy|what weight/.test(w))return L("Бери такой вес, с которым все повторы получаются с ровной техникой и остаётся запас 2–3 повтора. Начинай с лёгкого.","Pick a weight you can lift with good form and 2–3 reps to spare. Start light.")+(teen?L(" Прибавку обсуди с тренером."," Ask a coach before adding."):"");
+ if(/ (еда|еду|еды|поесть|покушать|кушать|питани\S*|белок|белка|вода|воду|воды|пить|eat|food|water|protein) |(что|когда) (мне )?есть |есть (до|после|перед) /.test(w))return L("Ешь обычную разнообразную еду с белком (мясо, рыба, яйца, творог, бобовые), овощами и крупами. Пей воду, когда хочется, и во время тренировки.","Eat varied meals with protein, vegetables and grains. Drink water when thirsty and during training.");
+ if(/как часто|каждый день|how often/.test(x))return L("Занимайся в дни из плана. Одним и тем же мышцам нужен хотя бы день отдыха.","Train on your planned days. Give the same muscles at least a day off.");
+ if(/не получа|не могу|легче|замен|слишком сложн|easier|can't|replace/.test(x))return L("Сделай меньше повторов, уменьши амплитуду или возьми вариант проще: отжимания от стены вместо пола, выпады назад вместо болгарских. Открой у упражнения «Быстрые советы».","Do fewer reps, a smaller range or an easier version: wall push-ups instead of floor ones. See Quick tips on the exercise.");
+ if(/тяжел|устал|hard|tired/.test(x))return L("Сделай меньше повторов, возьми меньший вес и отдохни подольше. Можно закончить тренировку раньше.","Do fewer reps, use less weight, rest longer. You can finish early.");
+ if(/гантел|инвентар|резинк|турник|equipment/.test(x)&&!findEx(x))return L("Инвентарь отмечается на начальном экране (кнопка «Выйти»). Новая программа сотрёт отметки о тренировках.","Pick equipment on the start screen (Exit). A new plan clears completed workouts.");
+ return "";
+}
+function offline(q){
+ const x=q.toLowerCase().replace(/ё/g,"е");
+ if(isPain(x))return L("Остановись. Не продолжай через боль. Скажи взрослому, а если не проходит или стало хуже, обратись к врачу. Если боль в груди или трудно дышать, звони 112.","Stop. Don't push through pain. Tell someone, and see a doctor if it persists or gets worse. For chest pain or trouble breathing, call 112.");
+ const n=findEx(q),about=topic(x);
+ if(n&&!(about&&/дыш|отдых|сколько|вес|легче|замен|rest|breath/.test(x))){
+  const tx=lang==="ru"?TECH[n]:EN[n].slice(1),t=plan()[sel],today=t==="rest"?null:todayList(t).find(e=>e[0]===n);
+  return `${exName(n)}\n${tx[0]} ${tx[1]}\n${L("Частая ошибка: ","Common mistake: ")}${tx[2]}`+(today?L("\nСегодня: ","\nToday: ")+dose(today[1]):"");
+ }
+ if(about)return about;
+ // общее слово («выпады», «жим», «тяга»): показываем подходящие упражнения
+ const words=x.split(/[^a-zа-я]+/).filter(w=>w.length>=3&&!/^(как|что|делать|правильно|это|для|how|the|and)$/.test(w)).map(w=>w.slice(0,Math.max(3,Math.min(5,w.length-1))));
+ const list=Object.keys(TECH).filter(k=>words.some(w=>exName(k).toLowerCase().replace(/ё/g,"е").split(/[\s-]+/).some(v=>v.startsWith(w))));
+ if(list.length)return L("Уточни, какое упражнение. Напиши название целиком:\n","Which one? Type the full name:\n")+list.slice(0,8).map(k=>"• "+exName(k)).join("\n");
+ return L("Сейчас я отвечаю только готовыми советами. Напиши название упражнения или спроси про дыхание, отдых, вес, разминку, растяжку, питание или боль.","I can only give ready-made tips now. Type an exercise name or ask about breathing, rest, weight, warm-up, stretching, food or pain.");
+}
+function rules(){
+ const t=plan()[sel],list=t==="rest"?[]:todayList(t);
+ return "You are the workout helper inside a 30-day training app. Answer questions about workouts, technique of any common exercise (also ones not in today's list, e.g. lateral raises), warm-up, rest and recovery; politely decline unrelated topics. Reply in "+(lang==="ru"?"Russian":"English")+", in at most 4 short plain-text sentences, no markdown. You cannot see the user. For pain, chest pain, fainting or injury: tell them to stop and get help from an adult or a doctor; do not diagnose. Never advise drugs, steroids or training through pain."+(s.age==="teen"?" The user is a minor: moderate load only, no training to failure, no max attempts, never discuss calories, diets, weight loss or supplements.":"")+`\nUser: age group ${s.group||s.age}, goal ${s.goal||"fit"}, trains at ${s.place}, experience level ${s.level} of 3. Today: day ${sel+1}, `+(list.length?list.map(([n,d])=>`${EN[n][0]} ${dose(d)}`).join("; "):"rest day")+".";
+}
+function bubble(role,text){const m=el("div",text,"msg"+(role==="user"?" me":""));const box=$("msgs");if(box){box.append(m);box.scrollTop=box.scrollHeight}return m}
+async function send(q,spoken){
+ q=q.trim().slice(0,500);if(!q||busy)return;
+ busy=true;status="";const i=$("ask");if(i)i.value="";bubble("user",q);turns.push({role:"user",content:q});const m=bubble("assistant","…");orbState();
+ let a="";await ready;
+ if(sample){
+  try{a=(await sample([{role:"user",content:rules()},...turns.slice(-8)],{cache:false,modelTier:"quick",onText:({text})=>{m.textContent=text}})).text}
+  catch(e){if(["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed"].includes(e.code))sample=null;status=L("Нейросеть не ответила, это готовый совет. Код: ","The AI didn't answer, this is a ready-made tip. Code: ")+e.code}
+ }
+ else if(window.claude)status=L("Нейросеть здесь недоступна, это готовый совет","The AI isn't available here, this is a ready-made tip");
+ if(!a)a=offline(q);
+ m.textContent=a;turns.push({role:"assistant",content:a});busy=false;orbState();
+ const found=findEx(q);
+ if(found&&/гантел/i.test(found)&&s.place==="home"&&!(s.gear||[]).includes("db"))bubble("assistant",L("В твоей программе это упражнение не добавить: нужны гантели. Отметь их на начальном экране, если они есть.","This one needs dumbbells, so it can't be added to your plan. Select them on the start screen if you have them."));
+ if(found&&canAdd(found)&&$("msgs")){const b=btn(L("Добавить в сегодня: ","Add to today: ")+exName(found),()=>{if(addExercise(found)){b.textContent=L("Добавлено","Added");b.disabled=true}else b.textContent=L("Уже 10 упражнений","Already 10 exercises")});b.style.flex="none";$("msgs").append(b)}
+ const box=$("msgs");if(box)box.scrollTop=box.scrollHeight;
+ if((spoken||voice)&&!$("chat").hidden)speak(a);
+}
+function drawChat(){
+ const c=$("chat");c.textContent="";
+ const head=add(el("div",null,"line"),el("h2",L("Помощник","Coach helper")),btn(voice?L("Звук: вкл","Sound: on"):L("Звук: выкл","Sound: off"),()=>{voice=!voice;if(!voice)try{speechSynthesis.cancel()}catch(e){}drawChat()}),btn(L("Закрыть","Close"),closeChat));
+ head.firstChild.id="chattitle";
+ const orb=btn("",()=>{if(!dict){$("ask").focus();return}status="";
+  if(listening){dict.stop().catch(()=>{});return}
+  try{speechSynthesis.cancel()}catch(e){}
+  dict.start().catch(e=>{if(e.code!=="stopped"){status=L("Микрофон не включился. Напиши вопрос","The microphone didn't start. Type your question");if(e.code==="not_granted"||e.code==="unavailable")dict=null;orbState()}})},"orb");
+ orb.id="big";orb.setAttribute("aria-label",L("Говорить с помощником","Talk to the helper"));
+ const hint=el("p",null,"mute");hint.id="hint";hint.style.textAlign="center";hint.setAttribute("role","status");
+ const msgs=el("div");msgs.id="msgs";msgs.setAttribute("aria-live","polite");
+ const i=el("input");i.id="ask";i.type="text";i.maxLength=500;i.placeholder=L("Вопрос по тренировке","Ask about your workout");i.setAttribute("aria-label",i.placeholder);
+ i.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send(i.value)};
+ c.append(head,orb,hint,msgs,add(el("div",null,"line"),i,btn(L("Отправить","Send"),()=>send(i.value),"go")));
+ if(!turns.length)bubble("assistant",L("Привет! Спроси про технику, отдых или сегодняшнюю тренировку.","Hi! Ask about technique, rest or today's workout."));
+ turns.forEach(t=>bubble(t.role,t.content));orbState();
+}
+function openChat(){$("chat").hidden=false;drawChat()}
+function closeChat(){$("chat").hidden=true;if(dict&&listening){const i=$("ask");if(i)i.value="";dict.stop().catch(()=>{})}try{speechSynthesis.cancel()}catch(e){}const h=$("helpbtn");if(h)h.focus()}
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("chat").hidden)closeChat()});
+function render(){
+ const box=$("view"),nav=$("nav");box.textContent="";nav.textContent="";const home=!s||setup;nav.hidden=home;$("exit").hidden=home;$("exit").textContent=L("Выйти","Exit");
+ document.documentElement.lang=lang;$("title").textContent=L("30 дней","30 days");$("lang").textContent=L("English","Русский");
+ if(home){$("rest").hidden=true;drawForm(box);return}
+ const tabs=[["day",L("Сегодня","Today")],["plan",L("План","Plan")],["stats",L("Прогресс","Progress")]];if(s.age==="adult")tabs.push(["food",L("Еда","Food")]);
+ tabs.forEach(([id,name])=>{const b=btn(name,()=>{tab=id;armed=false;render();scrollTo(0,0)});if(id===tab)b.setAttribute("aria-current","page");nav.append(b)});
+ const hb=btn(L("Помощник","Helper"),openChat);hb.id="helpbtn";nav.append(hb);
+ ({day:drawDay,plan:drawPlan,stats:drawStats,food:drawFood})[tab](box);
+}
+$("exit").onclick=()=>{playDay=null;fillForm();setup=true;restEnd=0;stopWork();render();scrollTo(0,0)};
+$("lang").onclick=()=>{lang=lang==="ru"?"en":"ru";try{localStorage.setItem("fit30lang",lang)}catch(e){}render();tick()};
+// приветствие при каждом открытии приложения
+function greet(){
+ const box=$("sheet"),h=new Date().getHours(),day=s?plan()[sel]:null;
+ const hello=h<5?L("Доброй ночи","Good night"):h<12?L("Доброе утро","Good morning"):h<18?L("Добрый день","Good afternoon"):L("Добрый вечер","Good evening");
+ const phrases=[L("Маленький шаг сегодня лучше идеального плана на потом.","A small step today beats a perfect plan for later."),L("Не нужно быть лучшим. Достаточно начать.","You don't have to be the best. Just start."),L("Каждая тренировка делает тебя чуть сильнее.","Every workout makes you a bit stronger."),L("Ты уже здесь, а это половина дела.","You're here, and that's half the job."),L("Свой темп лучше чужого.","Your own pace is the right one.")];
+ const info=!s?L("30 дней, чтобы втянуться. Начнём?","30 days to build the habit. Shall we?"):comeback()?L("Рады, что ты вернулся. Начнём полегче.","Glad you're back. We'll start easy."):s.done[sel]||s.last===today()?L("Сегодняшняя тренировка уже сделана. Отлично!","Today's workout is done. Great job!"):day==="rest"?L("Сегодня отдых: мышцы тоже растут в этот день.","Rest day: your muscles grow today too."):L("Сегодня по плану: ","Today: ")+dayName(day)+".";
+ const title=el("h2",hello+"!");title.id="sheettitle";
+ const c=el("section",null,"card hero party");
+ const go=btn(L("Поехали","Let's go"),()=>{box.hidden=true;box.textContent=""},"go");
+ c.append(el("div","★","cup"),title,el("p",phrases[new Date().getDate()%phrases.length]),el("p",info));
+ box.textContent="";box.append(c,go);box.hidden=false;go.focus();
+}
+fillForm();
+if(s)sel=Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)));
+render();
+greet();
+// внутри Telegram: на весь экран и без случайного закрытия свайпом
+try{const w=window.Telegram&&Telegram.WebApp;if(w){w.ready();w.expand();if(w.disableVerticalSwipes)w.disableVerticalSwipes()}}catch(e){}
+</script>
+
+</body></html>
