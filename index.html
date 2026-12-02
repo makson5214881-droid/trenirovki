@@ -54,6 +54,7 @@ a{color:var(--accent);font-weight:600}
 .step{display:flex;align-items:center;gap:10px}.step input,.step output{flex:1;text-align:center;font:600 24px Unbounded,system-ui,sans-serif}.step button{width:56px;height:56px;border-radius:50%;padding:0;font-size:24px;flex:none}
 svg{width:100%;height:auto;display:block}
 header .chips{flex-wrap:nowrap}
+#chat .line{flex-wrap:wrap}#chat .line h2{min-width:0;font-size:16px}
 #chat{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);padding-inline:max(16px,calc(50% - 224px))}
 #big{width:104px;height:104px;align-self:center;flex:none}
 #big{animation:breathe 4s ease-in-out infinite}
@@ -83,7 +84,7 @@ button{transition:transform .12s}button:active:not(:disabled){transform:scale(.9
 label.check{display:flex;gap:10px;align-items:flex-start}label.check input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
 </style>
 <main>
-<header><h1 id="title"></h1><div class="chips"><button id="exit" type="button" hidden></button><button id="lang" type="button"></button></div></header>
+<header><h1 id="title"></h1><div class="chips"><button id="lang" type="button"></button></div></header>
 <div id="view" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px"></div>
 <div id="chat" role="dialog" aria-modal="true" aria-labelledby="chattitle" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheettitle" hidden></div>
@@ -115,7 +116,18 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=23;
+const BUILD=29;
+// подписки. PAYWALL=false: платного ограничения нет, пока не подключена оплата. режим проверки тарифов скрыт, включается пятью нажатиями на заголовок «Тарифы»
+const PAYWALL=false;
+// режим проверки тарифов включается только у владельца: пять нажатий на заголовок «Тарифы»
+const devOn=()=>{try{return localStorage.getItem("fit30dev")==="1"}catch(e){return false}};
+// статус пункта: 1 есть, 0 скоро, null без отметки
+const PLANS=[
+ {id:"free",name:["Бесплатно","Free"],items:[["Первые 30 дней со всеми функциями","First 30 days with all features",1]]},
+ {id:"light",name:["Light","Light"],items:[["Следующие 30 дней, история и очки","Next 30 days, history and points",1]]},
+ {id:"smart",name:["Smart","Smart"],items:[["Всё из Light","Everything in Light",null],["Напоминания от бота","Bot reminders",0],["Расширенный помощник: итоги недели, что сегодня, сон, мотивация","Extended helper: weekly summary, today's plan, sleep, motivation",1]]},
+ {id:"pro",name:["Pro","Pro"],items:[["Всё из Smart","Everything in Smart",null],["Разбор недели","Weekly review",0],["Планы под цель","Goal-based plans",0]]}
+];
 // перерыв 7 дней и больше после последней тренировки: начинаем полегче
 const lastDate=()=>{if(s.last)return s.last;const d=Object.keys(s.done).map(Number);return d.length?dayDate(Math.max(...d)).toLocaleDateString("sv"):""};
 const comeback=()=>{const l=lastDate();return !!l&&(new Date(today())-new Date(l))/864e5>=7};
@@ -128,7 +140,8 @@ const stretchMin=l=>Math.min(15,2+Math.max(0,minutes()-estMin(l)));
 const isFuture=i=>dayDate(i).toLocaleDateString("sv")>today();
 let setup=false,updated=false;
 const L=(ru,en)=>lang==="ru"?ru:en;
-const save=()=>{try{localStorage.setItem("fit30",JSON.stringify(s))}catch(e){}};
+const save=()=>{try{if(s&&s.cur)s.cur.touch=Date.now();localStorage.setItem("fit30",JSON.stringify(s));if(s&&s.sub)localStorage.setItem("fit30sub",s.sub)}catch(e){}};
+const getSub=()=>{try{return localStorage.getItem("fit30sub")||undefined}catch(e){return undefined}};
 const $=id=>document.getElementById(id);
 const today=()=>new Date().toLocaleDateString("sv");
 const exName=n=>lang==="ru"?n:EN[n][0];
@@ -318,6 +331,19 @@ function tick(){
    box.querySelector("b").textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
   }
  }
+ syncSets();
+}
+// таймер идёт, если работает отсчёт упражнения или отдых
+function locked(){return !!work||(restEnd>Date.now()&&!setup)}
+// кружки: во время таймера выключены; после него доступен только следующий подход и отмена последнего
+function syncSets(){
+ const lk=locked();
+ document.querySelectorAll(".sets").forEach(r=>{
+  if(r.dataset.closed)return;
+  const had=+r.dataset.had;
+  r.querySelectorAll("button:not(.plus)").forEach(b=>{const k=+b.dataset.k;b.disabled=k===had-1?!!work:(lk||k!==had)});
+  const note=r.nextElementSibling;if(note&&note.classList.contains("locknote"))note.hidden=!lk;
+ });
 }
 setInterval(tick,250);
 
@@ -331,24 +357,51 @@ function coolCard(cur,list){
  return c;
 }
 function finish(type,list,feel){
- const cur=s.cur;let sets=0,reps=0,ton=0;
+ const cur=s.cur,redo=!!cur.redo;let sets=0,reps=0,ton=0;
+ // повторная попытка заменяет прошлый результат: старые рабочие веса этого дня убираем
+ if(redo)Object.keys(s.log).forEach(n=>{s.log[n]=s.log[n].filter(e=>e.day!==sel+1)});
  list.forEach(([n,d],j)=>{
   const p=parse(d),k=cur.sets[n]||0,kg=cur.kg[n];sets+=k;reps+=k*p.reps;
   if(kg>0&&kg<=500){ton+=kg*k*p.reps;(s.log[n]=s.log[n]||[]).push({day:sel+1,kg,feel})}
  });
- const min=Math.max(1,Math.min(180,Math.round((Date.now()-cur.start)/60000)));
- const h={min,sets,reps,ton:Math.round(ton),feel,xp:sets*10+(cur.warm?20:0)+(cur.cool?10:0)};
+ const min=Math.max(1,Math.min(180,Math.round(((cur.pausedAt||cur.touch||Date.now())-cur.start)/60000)));
+ const h={min,sets,reps,ton:Math.round(ton),feel,xp:sets*10+(cur.warm?20:0)+(cur.cool?10:0),part:sets<list.reduce((a,[,d])=>a+parse(d).sets,0)?1:0};
  // калории только для взрослых: MET × вес тела × часы
  if(s.age==="adult"&&s.body>=30&&s.body<=300)h.kcal=Math.round((type==="light"?3:5)*s.body*min/60);
  stopWork();playDay=null;s.done[sel]=1;s.sets[sel]=list;s.hist[sel]=h;delete s.cur;
  s.last=today();
- if(type!=="light"){
+ if(type!=="light"&&!redo){
   s.adj=Math.max(-3,Math.min(4,s.adj+feel));
   s.easy=feel>0?(s.easy||0)+1:0;
   if(s.easy>=3)s.boost=1;
   if(feel<0)s.boost=0;
  }
  restEnd=0;$("rest").hidden=true;summary=sel;save();render();scrollTo(0,0);
+}
+// выход из тренировки (например, позвали помочь): всё останавливается, при возвращении спросим, что делать
+function leaveWorkout(){
+ stopWork();restEnd=0;$("rest").hidden=true;
+ const c=s.cur;if(c&&(Object.values(c.sets).some(v=>v)||c.warm||c.cool)){c.paused=1;c.pausedAt=Date.now()}
+ playDay=null;listOpen=false;save();render();scrollTo(0,0);
+}
+const leaveBtn=()=>btn(L("Выйти из тренировки","Leave the workout"),leaveWorkout);
+// тренировка прошлого дня, которую не закончили: сохраняем сделанное как неполную (подстройка нагрузки не растёт)
+let settling=false;
+function settleStale(){
+ if(!s||!s.cur||settling)return;
+ const c=s.cur,ti=todayIdx();
+ if(c.day>=ti)return;
+ settling=true;
+ try{
+  const marks=Object.values(c.sets).some(v=>v)||c.warm;
+  if(marks&&!s.done[c.day]&&plan()[c.day]!=="rest"){
+   const keep=sel,keepLast=s.last,day=c.day,t=plan()[day];sel=day;
+   try{finish(t,todayList(t),0)}catch(e){delete s.cur}
+   sel=keep;summary=null;
+   const d=dayDate(day).toLocaleDateString("sv");s.last=keepLast&&keepLast>d?keepLast:d;
+  }else delete s.cur;
+  save();
+ }finally{settling=false}
 }
 function tiles(pairs){const g=el("div",null,"tiles");pairs.forEach(([v,k])=>g.append(add(el("div",null,"tile"),el("b",String(v)),el("span",k,"mute"))));return g}
 function dayStats(h){
@@ -390,19 +443,22 @@ function drawDay(box){
  const lastDay=P.reduce((a,x,i)=>x!=="rest"?i:a,0);
  if(s.done[lastDay]||today()>dayDate(29).toLocaleDateString("sv")){
   const hs=Object.values(s.hist);
-  box.append(card(el("h2",L("30 дней позади!","30 days complete!")),el("p",L(`Выполнено тренировок: ${done} из ${total}. Всего минут: ${hs.reduce((a,h)=>a+h.min,0)}.`,`Workouts done: ${done} of ${total}. Total minutes: ${hs.reduce((a,h)=>a+h.min,0)}.`)),el("p",L("Очки, веса и подстройка нагрузки сохранятся.","Points, weights and load adjustment are kept."),"mute"),btn(L("Следующие 30 дней","Next 30 days"),()=>{
-   s={...s,xpBase:xpTotal(),start:today(),hist:{},done:{},sets:{},added:{}};delete s.cur;sel=0;summary=null;playDay=null;listOpen=false;restEnd=0;stopWork();save();render();scrollTo(0,0);
+  box.append(card(el("h2",L("30 дней позади!","30 days complete!")),el("p",L(`Выполнено тренировок: ${done} из ${total}. Всего минут: ${hs.reduce((a,h)=>a+h.min,0)}.`,`Workouts done: ${done} of ${total}. Total minutes: ${hs.reduce((a,h)=>a+h.min,0)}.`)),el("p",L("Очки, веса и подстройка нагрузки сохранятся.","Points, weights and load adjustment are kept."),"mute"),btn(L("Следующие 30 дней","Next 30 days"),()=>{if(PAYWALL&&(s.sub||"free")==="free"){openSubs();return}
+   s={...s,xpBase:xpTotal(),start:today(),hist:{},done:{},sets:{},added:{},redo:{}};delete s.cur;sel=0;summary=null;playDay=null;listOpen=false;restEnd=0;stopWork();save();render();scrollTo(0,0);
   },"go")));
  }
  if(t==="rest"){box.append(card(el("p",L("Мышцы восстанавливаются. Выспись и поешь нормально.","Your muscles are recovering. Sleep and eat well."))),levelCard());return}
- if(s.done[sel]){
+ const redoOn=!!(s.cur&&s.cur.day===sel&&s.cur.redo);
+ if(s.done[sel]&&!redoOn){
   const h=s.hist[sel],c=card(el("h2",summary===sel?L("Твой результат","Your result"):L("Тренировка выполнена","Workout done")));
   if(h)c.append(dayStats(h));
+  // одна повторная попытка: только если тренировка закончена не полностью и день сегодняшний
+  if(h&&h.part&&!(s.redo&&s.redo[sel])&&dayDate(sel).toLocaleDateString("sv")===today())c.append(el("p",L("Не всё успел? Можно пройти тренировку ещё раз: попытка одна. Новый результат заменит прошлый.","Didn't get to finish? You can redo this workout once. The new result replaces the old one."),"tip"),btn(L("Пройти ещё раз","Try again"),()=>{s.redo=s.redo||{};s.redo[sel]=1;s.cur={day:sel,sets:{},kg:{},start:0,redo:1};summary=null;playDay=null;listOpen=false;stopWork();restEnd=0;$("rest").hidden=true;save();render();scrollTo(0,0)},"go"));
   const next=P.findIndex((x,i)=>i>sel&&x!=="rest"&&!s.done[i]);
   if(next>=0)c.append(el("p",L("Следующая: ","Next: ")+wdNames()[weekday(dayDate(next))]+", "+dateText(dayDate(next))+" · "+dayName(P[next]),"tip"),btn(L("Посмотреть следующую","See the next one"),()=>{sel=next;summary=null;render()},"go"));
   box.append(c,levelCard());return;
  }
- if(isFuture(sel)||s.last===today()){
+ if(!redoOn&&(isFuture(sel)||s.last===today())){
   const ahead=isFuture(sel),c=card(el("h2",ahead?L("Этот день ещё впереди","This day is still ahead"):L("На сегодня хватит","That's enough for today")),el("p",ahead?L("Пока можно только посмотреть, что будет.","For now you can only preview it."):L("Сегодня ты уже тренировался. Эту тренировку можно сделать завтра.","You've already trained today. Do this one tomorrow."),"mute"));
   todayList(t).forEach(([n,d])=>c.append(el("p",exName(n)+" · "+dose(d))));
   c.append(btn(L("Вернуться к сегодня","Back to today"),()=>{sel=Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)));render()},"go"));
@@ -413,6 +469,14 @@ function drawDay(box){
  if(playDay===sel){box.textContent="";drawPlay(box,t,list,cur);return}
   if(comeback())box.append(card(el("h3",L("С возвращением!","Welcome back!")),el("p",L("Начнём полегче: сегодня меньше нагрузка. Вес тоже возьми чуть меньше. Твои настройки вернутся после тренировки.","Let's start easier today, with a bit less weight too. Your own settings return after this workout."),"mute")));
  else if(stronger()&&t!=="light")box.append(card(el("h3",L("Ты стал сильнее 💪","You got stronger 💪")),el("p",L("Было легко, поэтому теперь упражнения посложнее. Если тяжело, нажми после тренировки «Тяжело».","It felt easy, so the exercises are harder now. If it's too much, tap Hard after the workout."),"mute")));
+ if(cur.redo)box.append(card(el("h3",L("Повторная попытка","Second try")),el("p",L("Новый результат заменит прошлый. Попытка одна.","The new result replaces the old one. This is the only try."),"mute"),btn(L("Оставить прошлый результат","Keep the old result"),()=>{stopWork();playDay=null;restEnd=0;$("rest").hidden=true;delete s.cur;save();render();scrollTo(0,0)})));
+ if(cur.paused){
+  const resumeIt=()=>{if(cur.start&&cur.pausedAt)cur.start+=Date.now()-cur.pausedAt;delete cur.paused;delete cur.pausedAt;save()};
+  box.append(card(el("h3",L("Тренировка не закончена","Workout not finished")),el("p",L("Продолжить с того места, где остановился, или начать заново? При новом начале отметки этого дня сотрутся.","Continue where you stopped, or start over? Starting over clears this day's marks."),"mute"),
+   btn(L("Продолжить","Continue"),()=>{resumeIt();startPlay()},"go"),
+   btn(L("Начать заново","Start over"),()=>{s.cur={day:sel,sets:{},kg:{},start:0,...(cur.redo?{redo:1}:{})};save();startPlay()})),levelCard());
+  return;
+ }
  const resume=Object.values(cur.sets).some(v=>v)||cur.warm;
  box.append(btn(resume?L("▶ Продолжить игру","▶ Resume the game"):L("▶ Начать тренировку","▶ Start workout"),startPlay,"go"));
  if(t!=="light"){
@@ -431,7 +495,7 @@ function drawDay(box){
   if(t!=="light")box.append(warmCard(cur));
   list.forEach((x,j)=>box.append(exCard(j,t,list,cur)));
   if(t!=="light")box.append(btn(L("+ Добавить упражнение","+ Add exercise"),openPicker),coolCard(cur,list));
-  box.append(finishCard(t,list,cur));
+  box.append(finishCard(t,list,cur),leaveBtn());
  }
  if(s.age==="adult"&&!s.body)box.append(card(el("h3",L("Твой вес, кг","Your body weight, kg")),input("body",L("Нужен для расчёта калорий","Used to estimate calories"),"",v=>{if(v>=30&&v<=300){logWeight(v);save()}})));
  box.append(levelCard());
@@ -443,15 +507,20 @@ function exCard(j,t,list,cur){
   for(let k=0;k<p.sets;k++){
    const b=btn(String(k+1),()=>{
     const had=cur.sets[n]||0,secs=duration(d),day=sel;
+    // пока идёт таймер, кружки не работают; можно отметить только следующий подход или отменить последний
+    const undo=k===had-1;
+    if(undo?!!work:(locked()||k!==had))return;
     if(!cur.start)cur.start=Date.now();
-    const mark=v=>{const c=s&&s.cur;if(!c||c.day!==day)return;const up=v>(c.sets[n]||0);c.sets[n]=v;save();if(up&&t!=="light")startRest();render()};
+    const mark=v=>{const c=s&&s.cur;if(!c||c.day!==day)return;const up=v>(c.sets[n]||0);c.sets[n]=v;if(!up){restEnd=0;$("rest").hidden=true}save();if(up&&t!=="light")startRest();render()};
     // упражнение на время: подход отмечается сам, когда закончится отсчёт
     if(secs&&k>=had){save();startWork(exName(n),secs,()=>mark(Math.min(p.sets,(s.cur&&s.cur.sets[n]||0)+1)),n==="Боковая планка"?2:1);return}
     mark(had===k+1?k:k+1);
    },k<(cur.sets[n]||0)?"on":"");
-   b.setAttribute("aria-label",L("Подход ","Set ")+(k+1));b.setAttribute("aria-pressed",k<(cur.sets[n]||0));row.append(b);
+   b.setAttribute("aria-label",L("Подход ","Set ")+(k+1));b.setAttribute("aria-pressed",k<(cur.sets[n]||0));b.dataset.k=k;row.append(b);
   }
-  c.append(row);
+  row.dataset.had=cur.sets[n]||0;
+  const lockNote=el("p",L("Идёт таймер: подожди, пока он закончится.","Timer is running: wait until it ends."),"mute");lockNote.hidden=true;lockNote.className="mute locknote";
+  c.append(row,lockNote);
   if(duration(d))c.append(el("p",L("Нажми кружок: 3, 2, 1 и обратный отсчёт.","Tap a circle: 3, 2, 1, then the countdown."),"mute"));
   if(t!=="light"){
    const plus=btn("+",()=>openSheet(list,j,t),"plus");plus.id="plus"+j;plus.setAttribute("aria-label",L("Изменить подходы, повторы и вес: ","Change sets, reps and weight: ")+exName(n));row.append(plus);
@@ -466,7 +535,7 @@ function exCard(j,t,list,cur){
  // все подходы сделаны: упражнение закрыто, исправить можно только отменой последнего
  const total=parse(d).sets;
  if((cur.sets[n]||0)>=total){
-  c.querySelectorAll(".sets button").forEach(b=>b.disabled=true);
+  c.querySelectorAll(".sets button").forEach(b=>b.disabled=true);row.dataset.closed="1";
   const plus=c.querySelector(".plus");if(plus)plus.remove();
   c.append(el("p",L("✓ Выполнено","✓ Completed"),"tip"),btn(L("Нажал случайно? Отменить последний подход","Tapped by mistake? Undo the last set"),()=>{cur.sets[n]=total-1;restEnd=0;$("rest").hidden=true;save();render()}));
  }
@@ -506,7 +575,7 @@ function drawPlay(box,t,list,cur){
   if(open.length>1)box.append(btn(L("Пропустить пока","Skip for now"),()=>{stopWork();skipped.add(step.key);render()}));
  }else box.append(...(t==="light"?[]:[coolCard(cur,list)]),finishCard(t,list,cur));
  if(step&&list.some(([n])=>cur.sets[n]))box.append(btn(L("Закончить раньше","Finish early"),()=>{stopWork();playDay=null;listOpen=true;render();document.querySelector("#finish").scrollIntoView()}));
- box.append(btn(L("Показать весь список","Show the full list"),()=>{playDay=null;listOpen=true;render()}));
+ box.append(btn(L("Показать весь список","Show the full list"),()=>{playDay=null;listOpen=true;render()}),leaveBtn());
 }
 function openSheet(list,j,t){
  const [n,d]=list[j],cur=s.cur,sec=/сек/.test(d),box=$("sheet");
@@ -530,7 +599,7 @@ function openSheet(list,j,t){
  if(s.age!=="teen")box.append(el("p",L("Больше 5 подходов на упражнение обычно не нужно: добавляй, только если успеваешь восстанавливаться.","More than 5 sets per exercise is rarely needed: add them only if you recover well."),"mute"));
  if(s.age==="teen")box.append(el("p",L("Вес и повторы увеличивай понемногу и не работай до отказа.","Add weight and reps gradually and never train to failure."),"mute"));
  box.append(btn(L("Сохранить","Save"),()=>{
-  const nd=`${sets} × ${reps}${sec?" сек":""}`;s.my=s.my||{};s.my[n]=nd;(s.myAt=s.myAt||{})[n]=today();
+  const nd=`${sets} × ${reps}${sec?" сек":""}`;s.my=s.my||{};s.my[n]=nd;(s.myAt=s.myAt||{})[n]=today();(s.myAt=s.myAt||{})[n]=today();(s.myAt=s.myAt||{})[n]=today();(s.myAt=s.myAt||{})[n]=today();
   if((cur.sets[n]||0)>sets)cur.sets[n]=sets;
   if(kg>0&&kg<=500)cur.kg[n]=+kg;else delete cur.kg[n];
   save();render();close();
@@ -554,6 +623,42 @@ function calendar(time){
  const f=d=>`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${h}${m}00`;
  return "https://calendar.google.com/calendar/render?"+new URLSearchParams({action:"TEMPLATE",text:L("Тренировка","Workout"),dates:`${f(dates[0])}/${f(dates[0])}`,recur:`RRULE:FREQ=WEEKLY;BYDAY=${[...new Set(dates.map(d=>code[d.getDay()]))].join(",")};COUNT=${dates.length}`});
 }
+// экран тарифов; оплаты пока нет
+function openSubs(){
+ const box=$("sheet"),close=()=>{box.hidden=true},cur=s.sub||"free";box.textContent="";
+ const title=el("h2",L("Тарифы","Plans"));title.id="sheettitle";let taps=0;title.onclick=()=>{if(++taps>=5){taps=0;try{localStorage.setItem("fit30dev",devOn()?"0":"1")}catch(e){}openSubs()}};
+ box.append(title,btn(L("Закрыть","Close"),close),el("p",L("Сейчас все функции бесплатны. Когда подключим оплату, тарифы будут такими. Цены появятся к запуску.","Everything is free for now. When payments launch, the plans will look like this. Prices will appear at launch."),"mute"));
+ PLANS.forEach(p=>{
+  const c=card(el("h3",L(p.name[0],p.name[1])+(p.id===cur?L(" · сейчас у тебя"," · your plan"):"")));
+  p.items.forEach(([ru,en,st])=>c.append(el("p",(st===1?"✓ ":"• ")+L(ru,en)+(st===0?L(" · скоро"," · soon"):""))));
+  if(devOn()&&p.id!==cur)c.append(btn(L("Включить для проверки","Switch on for testing"),()=>{s.sub=p.id;save();openSubs();render()}));
+  else if(!devOn()&&p.id!=="free"&&p.id!==cur)c.append(el("p",L("Скоро","Soon"),"tip"));
+  box.append(c);
+ });
+ box.hidden=false;box.scrollTop=0;box.querySelector("button").focus();
+}
+// копия прогресса: код можно сохранить в «Избранное» Telegram и вставить на новом телефоне
+function backupCard(){
+ const ta=el("textarea"),msg=el("p",null,"mute");ta.rows=3;ta.setAttribute("aria-label",L("Код копии","Backup code"));
+ ta.style.cssText="width:100%;font:12px monospace;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:8px;min-width:0";
+ msg.setAttribute("role","status");let arm=false;
+ const mk=btn(L("Показать код копии","Show backup code"),()=>{
+  try{ta.value=btoa(unescape(encodeURIComponent(JSON.stringify(s))));ta.select()}catch(e){msg.textContent=L("Не получилось сделать код.","Could not make the code.");return}
+  const manual=()=>msg.textContent=L("Скопируй код вручную и сохрани его в «Избранное» Telegram.","Copy the code by hand and keep it in Telegram Saved Messages.");
+  try{navigator.clipboard.writeText(ta.value).then(()=>msg.textContent=L("Код скопирован. Сохрани его в «Избранное» Telegram.","Code copied. Keep it in Telegram Saved Messages."),manual)}catch(e){manual()}
+ });
+ const rs=btn(L("Восстановить из кода","Restore from code"),()=>{
+  if(!ta.value.trim()){msg.textContent=L("Вставь код в поле выше.","Paste the code above.");return}
+  if(!arm){arm=true;rs.textContent=L("Нажми ещё раз: текущий прогресс заменится","Tap again: current progress will be replaced");return}
+  arm=false;rs.textContent=L("Восстановить из кода","Restore from code");
+  try{
+   const o=JSON.parse(decodeURIComponent(escape(atob(ta.value.trim()))));
+   if(!o||o.v!==3||typeof o.start!=="string"||!o.done||!o.hist||!["home","gym","bar"].includes(o.place)||!Array.isArray(o.wd))throw 0;
+   o.sub=getSub();delete o.cur;s=o;save();tab="day";playDay=null;stopWork();restEnd=0;render();scrollTo(0,0);
+  }catch(e){msg.textContent=L("Этот код не подходит.","This code doesn't work.")}
+ });
+ return card(el("h2",L("Копия прогресса","Progress backup")),el("p",L("Прогресс хранится только на этом телефоне. Сохрани код копии, чтобы не потерять его при смене телефона или очистке данных.","Progress is stored on this phone only. Keep a backup code in case you change phones or clear data."),"mute"),mk,ta,rs,msg);
+}
 function drawStats(box){
  const hs=Object.values(s.hist),sum=k=>hs.reduce((a,h)=>a+(h[k]||0),0),n=Object.keys(s.done).length;
  const all=[[n,L("Тренировки","Workouts")],[streak(),L("Подряд","Streak")],[sum("min")+L(" мин"," min"),L("Всего времени","Total time")],[sum("ton")+L(" кг"," kg"),L("Общий тоннаж","Total volume")]];
@@ -570,6 +675,9 @@ function drawStats(box){
  const time=el("input"),a=el("a",L("Добавить в Google Календарь","Add to Google Calendar"));time.type="time";time.id="time";time.value="18:00";time.setAttribute("aria-label",L("Время тренировки","Workout time"));
  a.target="_blank";a.rel="noopener";a.href=calendar(time.value);time.onchange=()=>{if(time.value)a.href=calendar(time.value)};
  box.append(card(el("h2",L("Напоминания","Reminders")),el("p",L("Выбери время, сохрани событие и включи уведомление.","Pick a time, save the event and turn on notifications."),"mute"),time,a));
+ box.append(backupCard());
+ const curPlan=PLANS.find(p=>p.id===(s.sub||"free"));
+ box.append(card(el("h2",L("Подписка","Subscription")),el("p",L("Сейчас: ","Now: ")+L(curPlan.name[0],curPlan.name[1]),"mute"),btn(L("Посмотреть тарифы","See plans"),openSubs)));
  box.append(btn(armed?L("Нажми ещё раз: прогресс сотрётся","Tap again to erase progress"):L("Начать заново","Start over"),()=>{if(!armed){armed=true;render();return}armed=false;s=null;playDay=null;turns.length=0;restEnd=0;stopWork();$("rest").hidden=true;try{localStorage.removeItem("fit30")}catch(e){}render()}));
 }
 function drawFood(box){
@@ -659,7 +767,7 @@ function drawForm(box){
   if(!form.wd.length){msg.textContent=L("Выбери хотя бы один день недели.","Pick at least one weekday.");return}
   const bad=checkBody(form.goal,form.height,form.weight,target);if(bad){msg.textContent=bad;return}
   const old=s||{},xpBase=s?xpTotal():0;
-  s={v:3,xpBase,build:BUILD,start:today(),log:old.log||{},food:old.food||{},hist:{},my:{},gear:form.gear,age,group:form.group,goal:form.goal,place:form.place,level:form.level,days:form.wd.length,wd:[...form.wd].sort((a,b)=>a-b),time:form.time,adj:old.level===form.level?old.adj||0:0,last:s?lastDate():"",boost:old.level===form.level&&old.place===form.place?old.boost||0:0,done:{},sets:{}};
+  s={v:3,xpBase,build:BUILD,start:today(),log:old.log||{},food:old.food||{},hist:{},my:{},gear:form.gear,age,group:form.group,goal:form.goal,place:form.place,level:form.level,days:form.wd.length,wd:[...form.wd].sort((a,b)=>a-b),time:form.time,adj:old.level===form.level?old.adj||0:0,last:s?lastDate():"",boost:old.level===form.level&&old.place===form.place?old.boost||0:0,done:{},sets:{},sub:getSub()};
   s.height=form.height||0;s.h0=old.h0||old.height||s.height;s.target=target;s.weights=old.weights||[];s.w0=old.w0;s.body=old.body;if(form.weight)logWeight(form.weight);
   setup=false;updated=false;turns.length=0;restEnd=0;stopWork();playDay=null;sel=0;tab="day";summary=null;save();render();scrollTo(0,0);
  },"go"),msg));
@@ -698,10 +806,10 @@ function findEx(q){
 const words=x=>" "+x.replace(/[^a-zа-я0-9]+/g," ").trim()+" ";
 // боль и тревожные признаки: проверяются раньше всего
 function isPain(x){
- const w=words(x);
+ const w=words(x).replace(/ плохо (получа\S*|выход\S*|дается|даётся) /g," ");
  if(/ (боль|боли|болью|болей|болит|болят|болел|болела|болело|болели|болеть|больно|заболел\S*|разболел\S*|побалива\S*|болезнен\S*) /.test(w))return true;
  if(/крепатур|мышц\S* (ноют|ноет)/.test(w))return false;
- return / (ноет|ноют|травм\S*|кружит\S*|головокруж\S*|тошн\S*|мутит|обморок\S*|онемел\S*|немеет|опух\S*|отек\S*|потянул\S*|растянул\S*|защемил\S*|hurts?|hurting|pain\S*|dizz\S*|injur\S*|faint\S*|numb) /.test(w)||/темне\S* в глазах|в глазах (по)?темне|(трудно|тяжело|не могу) дышать|колет в (груди|боку)|сердце (колет|давит)|chest pain|can t breathe/.test(w);
+ return / (ноет|ноют|травм\S*|кружит\S*|головокруж\S*|тошн\S*|мутит|обморок\S*|онемел\S*|немеет|опух\S*|отек\S*|потянул\S*|прихватил\S*|стрельнул\S*|стреляет|прострел\S*|заклинил\S*|заклинивает|свело|сводит|судорог\S*|хрустнул\S*|щёлкнул\S*|щелкнул\S*|тянет|давит|жжёт|жжет|печёт|печет|колет|покалыва\S*|плохо|дурно|растянул\S*|защемил\S*|hurts?|hurting|pain\S*|dizz\S*|injur\S*|faint\S*|numb) /.test(w)||/темне\S* в глазах|в глазах (по)?темне|(трудно|тяжело|не могу) дышать|колет в (груди|боку)|сердце (колет|давит)|chest pain|can t breathe/.test(w);
 }
 function topic(x){
  const teen=s.age==="teen",w=words(x);
@@ -718,11 +826,41 @@ function topic(x){
  if(/как часто|каждый день|how often/.test(x))return L("Занимайся в дни из плана. Одним и тем же мышцам нужен хотя бы день отдыха.","Train on your planned days. Give the same muscles at least a day off.");
  if(/не получа|не могу|легче|замен|слишком сложн|easier|can't|replace/.test(x))return L("Сделай меньше повторов, уменьши амплитуду или возьми вариант проще: отжимания от стены вместо пола, выпады назад вместо болгарских. Открой у упражнения «Быстрые советы».","Do fewer reps, a smaller range or an easier version: wall push-ups instead of floor ones. See Quick tips on the exercise.");
  if(/тяжел|устал|hard|tired/.test(x))return L("Сделай меньше повторов, возьми меньший вес и отдохни подольше. Можно закончить тренировку раньше.","Do fewer reps, use less weight, rest longer. You can finish early.");
- if(/гантел|инвентар|резинк|турник|equipment/.test(x)&&!findEx(x))return L("Инвентарь отмечается на начальном экране (кнопка «Выйти»). Новая программа сотрёт отметки о тренировках.","Pick equipment on the start screen (Exit). A new plan clears completed workouts.");
+ if(/гантел|инвентар|резинк|турник|equipment/.test(x)&&!findEx(x))return L("Инвентарь выбирается при составлении программы: вкладка «Прогресс», кнопка «Начать заново». Прогресс при этом сотрётся.","Equipment is picked when you build a plan: Progress tab, Start over. Your progress will be erased.");
  return "";
+}
+// расширенный помощник (тариф Smart): ответы по данным самого человека, без нейросети
+const smartOn=()=>!PAYWALL||["smart","pro"].includes(s.sub);
+function todayIdx(){return Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)))}
+function smartTopic(x){
+ const w=words(x),P=plan(),ti=todayIdx();
+ if(/ (итог\S*|мои дела|за недел\S*|моя недел\S*|как я занима\S*|как я справля\S*|week|my week|summary) /.test(w)||/ как (у меня )?дела /.test(w)||/how am i doing/.test(x))return ()=>{
+  const from=new Date(today()+"T00:00");from.setDate(from.getDate()-6);
+  let n=0,sets=0,min=0,plan7=0;
+  P.forEach((t,i)=>{const d=dayDate(i);if(d>=from&&d<=new Date(today()+"T23:59")){if(t!=="rest")plan7++;const h=s.hist[i];if(h){n++;sets+=h.sets||0;min+=h.min||0}}});
+  const l=levelOf(xpTotal());
+  const verdict=!plan7?L("На этой неделе по плану отдых.","The plan has only rest this week."):n>=plan7?L("Всё по плану, отличная неделя!","Right on plan, a great week!"):n>0?L("Хорошо, что занимаешься. Не страшно, если что-то пропустил: следующая тренировка вернёт в ритм.","Good that you're training. Missing one is fine: the next workout gets you back on track."):L("Пока без тренировок. Начни с короткой: даже одно упражнение считается.","No workouts yet. Start with a short one: even one exercise counts.");
+  return L(`За последние 7 дней: тренировок ${n} из ${plan7} по плану, подходов ${sets}, минут ${min}. Серия подряд: ${streak()}. Уровень ${l} · ${rank(l)}.\n${verdict}`,`Last 7 days: ${n} of ${plan7} planned workouts, ${sets} sets, ${min} min. Streak: ${streak()}. Level ${l} · ${rank(l)}.\n${verdict}`);
+ };
+ if(/что (мне )?(делать |по плану |у меня )?сегодня|сегодня (делать|по плану)|what.*today/.test(x))return ()=>{
+  const t=P[ti];
+  if(t==="rest")return L("Сегодня отдых. Выспись и поешь нормально, мышцы растут в этот день.","Today is a rest day. Sleep and eat well: muscles grow today.");
+  if(s.done[ti])return L("Сегодняшняя тренировка уже сделана. Отдыхай.","Today's workout is done. Rest up.");
+  return L(`Сегодня: ${dayName(t)}. Открой вкладку «Сегодня» и нажми «Начать тренировку». Начни с разминки.`,`Today: ${dayName(t)}. Open the Today tab and tap Start workout. Begin with the warm-up.`);
+ };
+ if(/следующ\S* тренировк|когда (моя )?(следующая )?тренировк|next workout/.test(x))return ()=>{
+  const i=P.findIndex((t,k)=>k>(s.done[ti]||P[ti]==="rest"?ti:ti-1)&&t!=="rest"&&!s.done[k]);
+  return i<0?L("Тренировок по плану больше нет.","No more workouts in the plan."):L(`Следующая: ${wdNames()[weekday(dayDate(i))]}, ${dateText(dayDate(i))} · ${dayName(P[i])}.`,`Next: ${wdNames()[weekday(dayDate(i))]}, ${dateText(dayDate(i))} · ${dayName(P[i])}.`);
+ };
+ if(/ (сон|сна|спать|выспа\S*|sleep) /.test(w))return ()=>s.age==="teen"?L("В твоём возрасте нужно примерно 8–10 часов сна. Ложись и вставай в одно время. Мышцы восстанавливаются во сне.","At your age about 8–10 hours of sleep is best. Keep a steady bedtime. Muscles recover while you sleep."):L("Взрослому обычно нужно 7–9 часов сна. Ложись и вставай в одно время. Мышцы восстанавливаются во сне.","Adults usually need 7–9 hours. Keep a steady bedtime. Muscles recover while you sleep.");
+ if(/ (мотивац\S*|лень|лениво|неохота|не охота|не хочу|нет сил|нет желани\S*|motivation|lazy) /.test(w)||/не хочется/.test(x))return ()=>L("Бывает у всех. Договорись с собой на 10 минут: только разминка и один подход. Если станет лучше, продолжай. Если нет, это тоже нормально, отдохни и вернись завтра. Серию рвут не отдых, а долгие паузы.","It happens to everyone. Promise yourself 10 minutes: warm-up and one set. If you feel better, continue. If not, that's fine: rest and come back tomorrow.");
+ if(/пропустил|пропуск\S*|давно не (тренир|занима)|missed|skipped/.test(x))return ()=>L("Не страшно. Просто вернись к ближайшей тренировке по плану, не навёрстывай всё сразу. После перерыва в 7 дней приложение само сделает нагрузку легче.","No problem. Just do the next planned workout; don't try to catch up at once. After a break of 7+ days the app lowers the load automatically.");
+ if(/как (расти|прогрессировать|стать сильнее|прибавить|улучшить (результат\S*|форму|прогресс))|застой|не расту|плато|plateau|get stronger/.test(x))return ()=>L("Чтобы расти: 1) приходи по плану, 2) добавляй по 1–2 повтора или чуть больше веса, когда всё получается легко, 3) держи технику, 4) спи и ешь нормально. Если три тренировки подряд отмечаешь «Легко», приложение само даст варианты сложнее.","To progress: 1) show up on plan, 2) add 1–2 reps or a bit more weight once it feels easy, 3) keep good form, 4) sleep and eat well. After three Easy ratings in a row the app unlocks harder versions.");
+ return null;
 }
 function offline(q){
  const x=q.toLowerCase().replace(/ё/g,"е");
+ if(!isPain(x)&&!findEx(q)){const sm=smartTopic(x);if(sm)return smartOn()?sm():L("Такие ответы даёт расширенный помощник из тарифа Smart: итоги недели, что сегодня, сон, мотивация, как расти.","Extended answers come with the Smart plan: weekly summary, today's plan, sleep, motivation, progress tips.")}
  if(isPain(x))return L("Остановись. Не продолжай через боль. Скажи взрослому, а если не проходит или стало хуже, обратись к врачу. Если боль в груди или трудно дышать, звони 112.","Stop. Don't push through pain. Tell someone, and see a doctor if it persists or gets worse. For chest pain or trouble breathing, call 112.");
  const n=findEx(q),about=topic(x);
  if(n&&!(about&&/дыш|отдых|сколько|вес|легче|замен|rest|breath/.test(x))){
@@ -734,6 +872,7 @@ function offline(q){
  const words=x.split(/[^a-zа-я]+/).filter(w=>w.length>=3&&!/^(как|что|делать|правильно|это|для|how|the|and)$/.test(w)).map(w=>w.slice(0,Math.max(3,Math.min(5,w.length-1))));
  const list=Object.keys(TECH).filter(k=>words.some(w=>exName(k).toLowerCase().replace(/ё/g,"е").split(/[\s-]+/).some(v=>v.startsWith(w))));
  if(list.length)return L("Уточни, какое упражнение. Напиши название целиком:\n","Which one? Type the full name:\n")+list.slice(0,8).map(k=>"• "+exName(k)).join("\n");
+ if(/ (спин\S*|поясниц\S*|колен\S*|плеч\S*|шея|шеи|шею|локт\S*|запяст\S*|голеностоп\S*|лодыжк\S*|бедр\S*|пах|живот\S*|сердц\S*|груд\S*|голов\S*|стоп[аыу]) /.test(" "+x.replace(/[^a-zа-я0-9]+/g," ").trim()+" "))return L("Если что-то беспокоит в теле, остановись и отдохни. Не продолжай через неприятные ощущения. Если не проходит или стало хуже, скажи взрослому или обратись к врачу. При боли в груди или трудном дыхании звони 112.","If something bothers you, stop and rest. Don't push through. If it persists or gets worse, tell an adult or see a doctor. For chest pain or trouble breathing call 112.");
  return L("Сейчас я отвечаю только готовыми советами. Напиши название упражнения или спроси про дыхание, отдых, вес, разминку, растяжку, питание или боль.","I can only give ready-made tips now. Type an exercise name or ask about breathing, rest, weight, warm-up, stretching, food or pain.");
 }
 function rules(){
@@ -779,15 +918,16 @@ function openChat(){$("chat").hidden=false;drawChat()}
 function closeChat(){$("chat").hidden=true;if(dict&&listening){const i=$("ask");if(i)i.value="";dict.stop().catch(()=>{})}try{speechSynthesis.cancel()}catch(e){}const h=$("helpbtn");if(h)h.focus()}
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("chat").hidden)closeChat()});
 function render(){
- const box=$("view"),nav=$("nav");box.textContent="";nav.textContent="";const home=!s||setup;nav.hidden=home;$("exit").hidden=home;$("exit").textContent=L("Выйти","Exit");
+ settleStale();
+ const box=$("view"),nav=$("nav");box.textContent="";nav.textContent="";const home=!s||setup;nav.hidden=home;
  document.documentElement.lang=lang;$("title").textContent=L("30 дней","30 days");$("lang").textContent=L("English","Русский");
  if(home){$("rest").hidden=true;drawForm(box);return}
  const tabs=[["day",L("Сегодня","Today")],["plan",L("План","Plan")],["stats",L("Прогресс","Progress")]];if(s.age==="adult")tabs.push(["food",L("Еда","Food")]);
  tabs.forEach(([id,name])=>{const b=btn(name,()=>{tab=id;armed=false;render();scrollTo(0,0)});if(id===tab)b.setAttribute("aria-current","page");nav.append(b)});
  const hb=btn(L("Помощник","Helper"),openChat);hb.id="helpbtn";nav.append(hb);
  ({day:drawDay,plan:drawPlan,stats:drawStats,food:drawFood})[tab](box);
+ syncSets();
 }
-$("exit").onclick=()=>{playDay=null;fillForm();setup=true;restEnd=0;stopWork();render();scrollTo(0,0)};
 $("lang").onclick=()=>{lang=lang==="ru"?"en":"ru";try{localStorage.setItem("fit30lang",lang)}catch(e){}render();tick()};
 // приветствие при каждом открытии приложения
 function greet(){
@@ -802,11 +942,9 @@ function greet(){
  box.textContent="";box.append(c,go);box.hidden=false;go.focus();
 }
 fillForm();
-if(s)sel=Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)));
+if(s){settleStale();sel=Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)))}
 render();
 greet();
-// внутри Telegram: на весь экран и без случайного закрытия свайпом
-try{const w=window.Telegram&&Telegram.WebApp;if(w){w.ready();w.expand();if(w.disableVerticalSwipes)w.disableVerticalSwipes()}}catch(e){}
 </script>
 
-</body></html>
+<script>try{var w=Telegram.WebApp;w.ready();w.expand();if(w.disableVerticalSwipes)w.disableVerticalSwipes()}catch(e){}</script></body></html>
