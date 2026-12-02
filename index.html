@@ -84,7 +84,7 @@ button{transition:transform .12s}button:active:not(:disabled){transform:scale(.9
 label.check{display:flex;gap:10px;align-items:flex-start}label.check input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
 </style>
 <main>
-<header><h1 id="title"></h1><div class="chips"><button id="lang" type="button"></button></div></header>
+<header><h1 id="title"></h1><div class="chips"><button id="theme" type="button"></button><button id="lang" type="button"></button></div></header>
 <div id="view" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px"></div>
 <div id="chat" role="dialog" aria-modal="true" aria-labelledby="chattitle" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheettitle" hidden></div>
@@ -116,16 +116,45 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=29;
+const BUILD=31;
+// сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Пока адрес пустой, всё работает без сервера.
+const API_URL="";
+const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
+const apiOn=()=>!!API_URL&&!!(TGW()&&TGW().initData);
+async function api(path,body){
+ const r=await fetch(API_URL+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...(body||{}),initData:TGW().initData})});
+ if(!r.ok)throw new Error("api "+r.status);return r.json();
+}
+let srv=null;
+const STARS={light:99,smart:200,pro:350};
+// тариф и напоминания берутся с сервера; без связи остаётся последнее известное значение
+async function loadMe(){
+ if(!apiOn())return;
+ try{
+  const me=await api("/api/me"),was=s&&s.sub;srv=me;
+  if(s){s.sub=me.sub&&me.sub!=="free"?me.sub:undefined;if(!s.sub){try{localStorage.removeItem("fit30sub")}catch(e){}}save();if(was!==s.sub)render()}
+ }catch(e){}
+}
+const SERVER_REM={days:null,time:"18:00"};
+// тема: авто (как в телефоне или Telegram), светлая, тёмная; выбор запоминается
+const THEMES=["auto","light","dark"];
+const getTheme=()=>{try{const t=localStorage.getItem("fit30theme");return THEMES.includes(t)?t:"auto"}catch(e){return "auto"}};
+function applyTheme(){
+ const t=getTheme();let v=t;
+ if(t==="auto"){v=null;try{const c=Telegram.WebApp.colorScheme;if(c==="dark"||c==="light")v=c}catch(e){}}
+ if(v)document.documentElement.dataset.theme=v;else document.documentElement.removeAttribute("data-theme");
+}
+applyTheme();
+try{Telegram.WebApp.onEvent("themeChanged",applyTheme)}catch(e){}
 // подписки. PAYWALL=false: платного ограничения нет, пока не подключена оплата. режим проверки тарифов скрыт, включается пятью нажатиями на заголовок «Тарифы»
 const PAYWALL=false;
 // режим проверки тарифов включается только у владельца: пять нажатий на заголовок «Тарифы»
 const devOn=()=>{try{return localStorage.getItem("fit30dev")==="1"}catch(e){return false}};
 // статус пункта: 1 есть, 0 скоро, null без отметки
 const PLANS=[
- {id:"free",name:["Бесплатно","Free"],items:[["Первые 30 дней со всеми функциями","First 30 days with all features",1]]},
+ {id:"free",name:["Бесплатно","Free"],items:[["Первые 30 дней со всеми функциями","First 30 days with all features",1],["Напоминание в Telegram раз в день","One Telegram reminder a day","api"]]},
  {id:"light",name:["Light","Light"],items:[["Следующие 30 дней, история и очки","Next 30 days, history and points",1]]},
- {id:"smart",name:["Smart","Smart"],items:[["Всё из Light","Everything in Light",null],["Напоминания от бота","Bot reminders",0],["Расширенный помощник: итоги недели, что сегодня, сон, мотивация","Extended helper: weekly summary, today's plan, sleep, motivation",1]]},
+ {id:"smart",name:["Smart","Smart"],items:[["Всё из Light","Everything in Light",null],["Умные напоминания: учёт пропусков, личный текст","Smart reminders: missed days, personal text",0],["Расширенный помощник: итоги недели, что сегодня, сон, мотивация","Extended helper: weekly summary, today's plan, sleep, motivation",1]]},
  {id:"pro",name:["Pro","Pro"],items:[["Всё из Smart","Everything in Smart",null],["Разбор недели","Weekly review",0],["Планы под цель","Goal-based plans",0]]}
 ];
 // перерыв 7 дней и больше после последней тренировки: начинаем полегче
@@ -629,15 +658,57 @@ function openSubs(){
  const title=el("h2",L("Тарифы","Plans"));title.id="sheettitle";let taps=0;title.onclick=()=>{if(++taps>=5){taps=0;try{localStorage.setItem("fit30dev",devOn()?"0":"1")}catch(e){}openSubs()}};
  box.append(title,btn(L("Закрыть","Close"),close),el("p",L("Сейчас все функции бесплатны. Когда подключим оплату, тарифы будут такими. Цены появятся к запуску.","Everything is free for now. When payments launch, the plans will look like this. Prices will appear at launch."),"mute"));
  PLANS.forEach(p=>{
-  const c=card(el("h3",L(p.name[0],p.name[1])+(p.id===cur?L(" · сейчас у тебя"," · your plan"):"")));
-  p.items.forEach(([ru,en,st])=>c.append(el("p",(st===1?"✓ ":"• ")+L(ru,en)+(st===0?L(" · скоро"," · soon"):""))));
-  if(devOn()&&p.id!==cur)c.append(btn(L("Включить для проверки","Switch on for testing"),()=>{s.sub=p.id;save();openSubs();render()}));
+  const c=card(el("h3",L(p.name[0],p.name[1])+(STARS[p.id]?` · ${STARS[p.id]} ⭐`+L(" в месяц"," / month"):"")+(p.id===cur?L(" · сейчас у тебя"," · your plan"):"")));
+  p.items.forEach(([ru,en,st0])=>{const st=st0==="api"?(apiOn()?1:0):st0;c.append(el("p",(st===1?"✓ ":"• ")+L(ru,en)+(st===0?L(" · скоро"," · soon"):"")))});
+  if(apiOn()&&p.id!=="free"&&p.id!==cur)c.append(btn(L("Оформить","Subscribe")+` · ${STARS[p.id]} ⭐`,()=>buy(p.id),"go"));
+  else if(!apiOn()&&devOn()&&p.id!==cur)c.append(btn(L("Включить для проверки","Switch on for testing"),()=>{s.sub=p.id;save();openSubs();render()}));
   else if(!devOn()&&p.id!=="free"&&p.id!==cur)c.append(el("p",L("Скоро","Soon"),"tip"));
   box.append(c);
  });
+ const sm=el("p",null,"mute");sm.id="subsmsg";sm.setAttribute("role","status");box.append(sm);
  box.hidden=false;box.scrollTop=0;box.querySelector("button").focus();
 }
+async function buy(id){
+ const m=$("subsmsg"),t=TGW();m.textContent=L("Открываю оплату…","Opening payment…");
+ try{
+  const r=await api("/api/invoice",{plan:id});
+  t.openInvoice(r.link,async st=>{
+   if(st==="paid"){m.textContent=L("Оплачено. Обновляю тариф…","Paid. Updating your plan…");await loadMe();openSubs()}
+   else if(st==="cancelled")m.textContent=L("Оплата отменена.","Payment cancelled.");
+   else if(st==="failed")m.textContent=L("Оплата не прошла. Попробуй ещё раз.","Payment failed. Try again.");
+  });
+ }catch(e){m.textContent=L("Не получилось открыть оплату. Попробуй позже.","Could not open payment. Try again later.")}
+}
 // копия прогресса: код можно сохранить в «Избранное» Telegram и вставить на новом телефоне
+// напоминания в Telegram: сервер сам напишет в выбранное время
+function remindCard(){
+ const R=(srv&&srv.remind)||{},tz=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return "UTC"}})();
+ if(!SERVER_REM.days)SERVER_REM.days=(R.days&&R.days.length?R.days:(s.wd||[0,2,4])).slice();
+ if(R.time&&!SERVER_REM.touched)SERVER_REM.time=R.time;
+ const msg=el("p",null,"mute");msg.setAttribute("role","status");
+ const time=el("input");time.type="time";time.id="rtime";time.value=SERVER_REM.time;time.setAttribute("aria-label",L("Время напоминания","Reminder time"));
+ time.onchange=()=>{if(time.value){SERVER_REM.time=time.value;SERVER_REM.touched=1}};
+ const chips=el("div",null,"chips");
+ wdNames().forEach((n,i)=>{const on=SERVER_REM.days.includes(i),b=btn(n,()=>{SERVER_REM.days=on?SERVER_REM.days.filter(x=>x!==i):[...SERVER_REM.days,i].sort();SERVER_REM.touched=1;render()});b.setAttribute("aria-pressed",on);chips.append(b)});
+ const send=async on=>{
+  if(on&&!SERVER_REM.days.length){msg.textContent=L("Выбери хотя бы один день.","Pick at least one day.");return}
+  if(on){
+   const ok=await new Promise(res=>{try{TGW().requestWriteAccess(v=>res(v!==false))}catch(e){res(true)}});
+   if(!ok){msg.textContent=L("Без разрешения бот не сможет писать. Разреши сообщения от бота.","The bot can't message you without permission. Allow messages from the bot.");return}
+  }
+  msg.textContent=L("Сохраняю…","Saving…");
+  try{
+   const r=await api("/api/remind",{on,time:time.value||SERVER_REM.time,days:SERVER_REM.days,tz,lang});
+   srv=srv||{};srv.remind=r.remind||{on,time:time.value,days:SERVER_REM.days};SERVER_REM.touched=0;render();
+  }catch(e){msg.textContent=L("Не получилось сохранить. Попробуй позже.","Could not save. Try again later.")}
+ };
+ const on=!!R.on;
+ const c=card(el("h2",L("Напоминания в Telegram","Telegram reminders")),
+  el("p",on?L(`Включены: ${R.time}, дни: ${(R.days||[]).map(i=>wdNames()[i]).join(", ")}.`,`On: ${R.time}, days: ${(R.days||[]).map(i=>wdNames()[i]).join(", ")}.`):L("Бот напишет в выбранное время. Не больше одного сообщения в день, отключить можно здесь в любой момент.","The bot will message you at the chosen time. At most one message a day; turn it off here any time."),"mute"),
+  time,chips,btn(on?L("Сохранить изменения","Save changes"):L("Включить напоминания","Turn on reminders"),()=>send(true),"go"));
+ if(on)c.append(btn(L("Выключить","Turn off"),()=>send(false)));
+ c.append(msg);return c;
+}
 function backupCard(){
  const ta=el("textarea"),msg=el("p",null,"mute");ta.rows=3;ta.setAttribute("aria-label",L("Код копии","Backup code"));
  ta.style.cssText="width:100%;font:12px monospace;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:8px;min-width:0";
@@ -674,7 +745,8 @@ function drawStats(box){
  box.append(w);
  const time=el("input"),a=el("a",L("Добавить в Google Календарь","Add to Google Calendar"));time.type="time";time.id="time";time.value="18:00";time.setAttribute("aria-label",L("Время тренировки","Workout time"));
  a.target="_blank";a.rel="noopener";a.href=calendar(time.value);time.onchange=()=>{if(time.value)a.href=calendar(time.value)};
- box.append(card(el("h2",L("Напоминания","Reminders")),el("p",L("Выбери время, сохрани событие и включи уведомление.","Pick a time, save the event and turn on notifications."),"mute"),time,a));
+ if(apiOn())box.append(remindCard());
+ box.append(card(el("h2",apiOn()?L("Или в календарь","Or use a calendar"):L("Напоминания","Reminders")),el("p",L("Выбери время, сохрани событие и включи уведомление.","Pick a time, save the event and turn on notifications."),"mute"),...(apiOn()?[]:[el("p",L("Скоро: напоминания прямо в Telegram.","Soon: reminders right in Telegram."),"tip")]),time,a));
  box.append(backupCard());
  const curPlan=PLANS.find(p=>p.id===(s.sub||"free"));
  box.append(card(el("h2",L("Подписка","Subscription")),el("p",L("Сейчас: ","Now: ")+L(curPlan.name[0],curPlan.name[1]),"mute"),btn(L("Посмотреть тарифы","See plans"),openSubs)));
@@ -920,6 +992,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("chat").hidden)closeChat(
 function render(){
  settleStale();
  const box=$("view"),nav=$("nav");box.textContent="";nav.textContent="";const home=!s||setup;nav.hidden=home;
+ {const i=THEMES.indexOf(getTheme());$("theme").textContent=L("Тема: ","Theme: ")+L(["авто","светлая","тёмная"][i],["auto","light","dark"][i])}
  document.documentElement.lang=lang;$("title").textContent=L("30 дней","30 days");$("lang").textContent=L("English","Русский");
  if(home){$("rest").hidden=true;drawForm(box);return}
  const tabs=[["day",L("Сегодня","Today")],["plan",L("План","Plan")],["stats",L("Прогресс","Progress")]];if(s.age==="adult")tabs.push(["food",L("Еда","Food")]);
@@ -928,6 +1001,7 @@ function render(){
  ({day:drawDay,plan:drawPlan,stats:drawStats,food:drawFood})[tab](box);
  syncSets();
 }
+$("theme").onclick=()=>{const n=THEMES[(THEMES.indexOf(getTheme())+1)%3];try{localStorage.setItem("fit30theme",n)}catch(e){}applyTheme();render()};
 $("lang").onclick=()=>{lang=lang==="ru"?"en":"ru";try{localStorage.setItem("fit30lang",lang)}catch(e){}render();tick()};
 // приветствие при каждом открытии приложения
 function greet(){
@@ -942,9 +1016,11 @@ function greet(){
  box.textContent="";box.append(c,go);box.hidden=false;go.focus();
 }
 fillForm();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadMe()});
 if(s){settleStale();sel=Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)))}
 render();
 greet();
+loadMe();
 </script>
 
 <script>try{var w=Telegram.WebApp;w.ready();w.expand();if(w.disableVerticalSwipes)w.disableVerticalSwipes()}catch(e){}</script></body></html>
