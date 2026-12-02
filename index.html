@@ -84,7 +84,7 @@ button{transition:transform .12s}button:active:not(:disabled){transform:scale(.9
 label.check{display:flex;gap:10px;align-items:flex-start}label.check input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
 </style>
 <main>
-<header><h1 id="title"></h1><div class="chips"><button id="lang" type="button"></button></div></header>
+<header><h1 id="title"></h1><div class="chips"><button id="theme" type="button"></button><button id="lang" type="button"></button></div></header>
 <div id="view" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px"></div>
 <div id="chat" role="dialog" aria-modal="true" aria-labelledby="chattitle" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheettitle" hidden></div>
@@ -116,7 +116,17 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=29;
+const BUILD=30;
+// тема: авто (как в телефоне или Telegram), светлая, тёмная; выбор запоминается
+const THEMES=["auto","light","dark"];
+const getTheme=()=>{try{const t=localStorage.getItem("fit30theme");return THEMES.includes(t)?t:"auto"}catch(e){return "auto"}};
+function applyTheme(){
+ const t=getTheme();let v=t;
+ if(t==="auto"){v=null;try{const c=Telegram.WebApp.colorScheme;if(c==="dark"||c==="light")v=c}catch(e){}}
+ if(v)document.documentElement.dataset.theme=v;else document.documentElement.removeAttribute("data-theme");
+}
+applyTheme();
+try{Telegram.WebApp.onEvent("themeChanged",applyTheme)}catch(e){}
 // подписки. PAYWALL=false: платного ограничения нет, пока не подключена оплата. режим проверки тарифов скрыт, включается пятью нажатиями на заголовок «Тарифы»
 const PAYWALL=false;
 // режим проверки тарифов включается только у владельца: пять нажатий на заголовок «Тарифы»
@@ -920,6 +930,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("chat").hidden)closeChat(
 function render(){
  settleStale();
  const box=$("view"),nav=$("nav");box.textContent="";nav.textContent="";const home=!s||setup;nav.hidden=home;
+ {const i=THEMES.indexOf(getTheme());$("theme").textContent=L("Тема: ","Theme: ")+L(["авто","светлая","тёмная"][i],["auto","light","dark"][i])}
  document.documentElement.lang=lang;$("title").textContent=L("30 дней","30 days");$("lang").textContent=L("English","Русский");
  if(home){$("rest").hidden=true;drawForm(box);return}
  const tabs=[["day",L("Сегодня","Today")],["plan",L("План","Plan")],["stats",L("Прогресс","Progress")]];if(s.age==="adult")tabs.push(["food",L("Еда","Food")]);
@@ -928,6 +939,7 @@ function render(){
  ({day:drawDay,plan:drawPlan,stats:drawStats,food:drawFood})[tab](box);
  syncSets();
 }
+$("theme").onclick=()=>{const n=THEMES[(THEMES.indexOf(getTheme())+1)%3];try{localStorage.setItem("fit30theme",n)}catch(e){}applyTheme();render()};
 $("lang").onclick=()=>{lang=lang==="ru"?"en":"ru";try{localStorage.setItem("fit30lang",lang)}catch(e){}render();tick()};
 // приветствие при каждом открытии приложения
 function greet(){
