@@ -62,6 +62,7 @@ header .chips{flex-wrap:nowrap;flex:none}header .chips button{padding:9px 10px;f
 .ava{width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,#2f6bf0,#0e7d6b);color:#fff;font:800 18px Unbounded,system-ui,sans-serif}
 .ava img{width:100%;height:100%;object-fit:cover}
 .badge.lock{background:var(--soft);color:var(--mute)}.card.here{border:2px solid var(--accent)}
+.chart{display:grid;gap:6px}select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0;width:100%}#voicebox select{flex:1 1 0;width:0}#voicebox #vrate{flex:0 0 118px}
 #chat .line{flex-wrap:wrap}#chat .line h2{min-width:0;font-size:16px}
 #chat{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);padding-inline:max(16px,calc(50% - 224px))}
 #big{width:104px;height:104px;align-self:center;flex:none}
@@ -124,7 +125,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=33;
+const BUILD=35;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Пока адрес пустой, всё работает без сервера.
 const API_URL="";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -134,7 +135,7 @@ async function api(path,body){
  if(!r.ok)throw new Error("api "+r.status);return r.json();
 }
 let srv=null;
-const STARS={light:99,smart:200,pro:350};
+const STARS={light:99,smart:199,pro:349};
 // тариф и напоминания берутся с сервера; без связи остаётся последнее известное значение
 async function loadMe(){
  if(!apiOn())return;
@@ -209,16 +210,18 @@ const FOCUS_EX={
 };
 const focusList=()=>s&&s.level>1?(s.focus||[]).filter(g=>FOCUS.some(f=>f[0]===g)):[];
 const focusName=g=>{const f=FOCUS.find(x=>x[0]===g);return L(f[1],f[2])};
-const toggleFocus=(a,g)=>a.includes(g)?a.filter(x=>x!==g):[...a,g].slice(-3);
+const MAXFOCUS=5;
+const toggleFocus=(a,g)=>a.includes(g)?a.filter(x=>x!==g):a.length<MAXFOCUS?[...a,g]:a;
 function focusChips(value,onchange){
  const chips=el("div",null,"chips");
- FOCUS.forEach(([g])=>{const b=btn(focusName(g),()=>onchange(toggleFocus(value,g)));b.setAttribute("aria-pressed",value.includes(g));chips.append(b)});
+ FOCUS.forEach(([g])=>{const b=btn(focusName(g),()=>onchange(toggleFocus(value,g)));b.setAttribute("aria-pressed",value.includes(g));b.disabled=value.length>=MAXFOCUS&&!value.includes(g);chips.append(b)});
  return chips;
 }
-const focusHint=()=>L("Можно выбрать до 3 групп. Тренировки по ним идут по очереди, затем день на всё тело, чтобы мышцы успевали восстановиться. Ничего не выбрано: обычная программа.","Pick up to 3 groups. Their workouts take turns, followed by a full-body day so muscles can recover. Nothing picked: the standard program.");
+const focusHint=()=>L("Можно выбрать до 5 групп. Нужны все 6: ничего не выбирай, обычная программа тренирует всё. Дни акцента идут по очереди, затем день на всё тело для восстановления.","Pick up to 5 groups. Want all 6? Pick none: the standard program trains everything. Focus days take turns, followed by a full-body day for recovery.");
 function focusCard(){
  const busy=!!(s.cur&&(s.cur.paused||s.cur.warm||Object.values(s.cur.sets).some(v=>v)));
  const c=card(el("h2",L("Акцент на мышцы","Muscle focus")),el("p",focusHint(),"mute"),focusChips(focusList(),v=>{s.focus=v;save();render()}));
+ if(focusList().length>=MAXFOCUS)c.append(el("p",L("Выбрано 5. Чтобы тренировать всё поровну, сними выбор.","5 picked. To train everything evenly, clear the selection."),"tip"));
  if(busy){c.querySelectorAll("button").forEach(b=>b.disabled=true);c.append(el("p",L("Сначала закончи начатую тренировку.","Finish your current workout first."),"tip"))}
  return c;
 }
@@ -827,8 +830,6 @@ function drawStats(box){
  if(apiOn())box.append(remindCard());
  box.append(card(el("h2",apiOn()?L("Или в календарь","Or use a calendar"):L("Напоминания","Reminders")),el("p",L("Выбери время, сохрани событие и включи уведомление.","Pick a time, save the event and turn on notifications."),"mute"),...(apiOn()?[]:[el("p",L("Скоро: напоминания прямо в Telegram.","Soon: reminders right in Telegram."),"tip")]),time,a));
  box.append(backupCard());
- const curPlan=PLANS.find(p=>p.id===(s.sub||"free"));
- box.append(card(el("h2",L("Подписка","Subscription")),el("p",L("Сейчас: ","Now: ")+L(curPlan.name[0],curPlan.name[1]),"mute"),btn(L("Посмотреть тарифы","See plans"),openSubs)));
  box.append(btn(armed?L("Нажми ещё раз: прогресс сотрётся","Tap again to erase progress"):L("Начать заново","Start over"),()=>{if(!armed){armed=true;render();return}armed=false;s=null;playDay=null;turns.length=0;restEnd=0;stopWork();$("rest").hidden=true;try{localStorage.removeItem("fit30")}catch(e){}render()}));
 }
 function drawFood(box){
@@ -846,13 +847,16 @@ function drawFood(box){
 }
 function fillForm(){if(!s)return;form={group:s.group||(s.age==="teen"?"16-17":"18-25"),goal:s.goal||"fit",place:s.place,gear:[...(s.gear||[])],level:s.level,days:s.days,wd:[...weekDays()],time:s.time||45,focus:[...(s.focus||[])],height:s.height,weight:s.body,target:s.target}}
 function closeSetup(){setup=false;updated=false;if(s){s.build=BUILD;save()}render();scrollTo(0,0)}
-function checkBody(goal,height,weight,target){
+const canTarget=(group,age,goal)=>(age==="adult"&&(goal==="muscle"||goal==="loss"))||(group==="16-17"&&goal==="muscle");
+const teenNote=()=>L("В 16–17 лет набирай спокойно: регулярная еда, сон и тренировки, без добавок для массы без врача. Цель обсуди с родителями.","At 16–17, gain calmly: regular meals, sleep and training, no mass supplements without a doctor. Talk the goal over with your parents.");
+function checkBody(goal,height,weight,target,teen){
  const bad=(v,a,b)=>v&&!(v>=a&&v<=b);
  if(bad(height,120,230))return L("Проверь рост: от 120 до 230 см.","Check your height: 120–230 cm.");
  if(bad(weight,30,300)||bad(target,30,300))return L("Проверь вес: от 30 до 300 кг.","Check your weight: 30–300 kg.");
  if(!target||(goal!=="muscle"&&goal!=="loss"))return "";
  if(!weight||!height)return L("Для цели по весу укажи рост и текущий вес.","Enter height and current weight to set a weight goal.");
  const bmi=target/(height/100)**2;
+ if(teen&&goal==="muscle"&&target>weight&&(target-weight>8||bmi>25))return L("Для 16–17 лет это слишком много. Поставь цель ближе: не больше 8 кг сверху и в пределах обычного веса для твоего роста.","That's too much for 16–17. Set a closer goal: no more than 8 kg up and within a normal weight for your height.");
  if(goal==="muscle"&&target<=weight)return L("Для набора цель должна быть больше текущего веса.","To gain, the goal must be above your current weight.");
  if(goal==="loss"&&target>=weight)return L("Для похудения цель должна быть меньше текущего веса.","To lose, the goal must be below your current weight.");
  if(goal==="loss"&&bmi<18.5)return L("Такой вес слишком низкий для твоего роста. Выбери цель выше или обсуди это с врачом.","That weight is too low for your height. Choose a higher goal or talk to a doctor.");
@@ -861,8 +865,35 @@ function checkBody(goal,height,weight,target){
 }
 function field(id,title,obj,key){return add(el("label"),el("span",title,"mute"),input(id,title,obj[key],v=>{obj[key]=v}))}
 function logWeight(kg){s.w0=s.w0||(s.weights&&s.weights.length?s.weights[0].kg:s.body||kg);s.body=kg;s.weights=(s.weights||[]).filter(w=>w.date!==today());s.weights.push({date:today(),kg})}
+// история роста; у старых программ восстанавливается из первого и текущего значения
+function heightLog(o){
+ if(o.heights)return o.heights;if(!o.height)return [];
+ const first={date:o.start||today(),cm:o.h0||o.height};
+ return first.cm!==o.height?[first,{date:today(),cm:o.height}]:[first];
+}
+function logHeight(cm){s.heights=(s.heights||[]).filter(h=>h.date!==today());s.heights.push({date:today(),cm})}
+const num=v=>String(Math.round(v*10)/10).replace(".",lang==="ru"?",":".");
+const shortDate=d=>new Date(d+"T00:00").toLocaleDateString(lang==="ru"?"ru-RU":"en-GB",{day:"numeric",month:"short"});
+// график: точки по датам и, если есть, пунктирная линия цели
+function chart(title,points,unit,goal){
+ const box=el("div",null,"chart"),ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+ const vals=points.map(p=>p.v).concat(goal?[goal]:[]),lo=Math.min(...vals)-1,hi=Math.max(...vals)+1;
+ const days=points.map(p=>Date.parse(p.date)),span=days[days.length-1]-days[0];
+ const X=i=>span?8+(days[i]-days[0])/span*284:150,Y=v=>102-(v-lo)/(hi-lo)*94;
+ const node=(tag,a)=>{const e=document.createElementNS(ns,tag);for(const k in a)e.setAttribute(k,a[k]);svg.append(e);return e};
+ const first=points[0],last=points[points.length-1];
+ svg.setAttribute("viewBox","0 0 300 110");svg.setAttribute("role","img");
+ svg.setAttribute("aria-label",`${title}: ${num(first.v)} → ${num(last.v)} ${unit}`+(goal?L(`, цель ${num(goal)}`,`, goal ${num(goal)}`):""));
+ [8,55,102].forEach(y=>node("line",{x1:0,x2:300,y1:y,y2:y,stroke:"var(--line)","stroke-width":1}));
+ if(goal)node("line",{x1:0,x2:300,y1:Y(goal),y2:Y(goal),stroke:"var(--done)","stroke-width":2,"stroke-dasharray":"7 5"});
+ if(points.length>1)node("polyline",{points:points.map((p,i)=>`${X(i)},${Y(p.v)}`).join(" "),fill:"none",stroke:"var(--accent)","stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round"});
+ points.forEach((p,i)=>node("circle",{cx:X(i),cy:Y(p.v),r:i===points.length-1?5:3.5,fill:"var(--accent)"}));
+ box.append(el("h3",`${title}: ${num(last.v)} ${unit}`),svg,el("p",points.length>1?`${shortDate(first.date)}: ${num(first.v)} → ${shortDate(last.date)}: ${num(last.v)}`:L("Пока одна отметка. Запиши новое значение в другой день, и появится линия.","One entry so far. Add another on a different day to see a line."),"mute"));
+ if(goal)box.append(el("p",L(`Пунктир: цель ${num(goal)} ${unit}`,`Dashed line: goal ${num(goal)} ${unit}`),"mute"));
+ return box;
+}
 function bodyCard(){
- const c=card(el("h2",L("Тело","Body"))),w=s.weights||(s.body?[{date:s.start,kg:s.body}]:[]),goal=s.age==="adult"&&(s.goal==="muscle"||s.goal==="loss");
+ const c=card(el("h2",L("Тело","Body"))),w=s.weights||(s.body?[{date:s.start,kg:s.body}]:[]),goal=canTarget(s.group,s.age,s.goal),teen=s.age==="teen";
  const last=w.length?w[w.length-1].kg:0;
  if(last){
   const a=[[last+L(" кг"," kg"),L("Сейчас","Now")]];
@@ -874,19 +905,26 @@ function bodyCard(){
   const grown=Math.round((s.height-(s.h0||s.height))*10)/10;
   c.append(tiles([[s.height+L(" см"," cm"),L("Рост","Height")],[(grown>0?"+":"")+grown+L(" см"," cm"),L("Рост с начала","Height since start")]]));
  }
- if(w.length>1){
-  const v=w.map(x=>x.kg),lo=Math.min(...v)-1,hi=Math.max(...v)+1,ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),line=document.createElementNS(ns,"polyline");
-  svg.setAttribute("viewBox","0 0 300 100");svg.setAttribute("role","img");svg.setAttribute("aria-label",L("График веса","Weight chart"));
-  line.setAttribute("points",v.map((k,i)=>`${5+i*290/(v.length-1)},${95-(k-lo)/(hi-lo)*90}`).join(" "));
-  line.setAttribute("fill","none");line.setAttribute("stroke","var(--accent)");line.setAttribute("stroke-width","3");
-  svg.append(line);c.append(svg,el("p",`${w[0].date}: ${v[0]} → ${w[w.length-1].date}: ${v[v.length-1]}`,"mute"));
+ if(w.length){
+  const target=goal&&s.target||0;
+  c.append(chart(L("Вес","Weight"),w.map(x=>({date:x.date,v:x.kg})),L("кг","kg"),target));
+  if(target){
+   const start=s.w0||w[0].kg,part=target===start?1:Math.max(0,Math.min(1,(last-start)/(target-start))),pc=Math.round(part*100);
+   const bar=add(el("div",null,"bar gold"),Object.assign(el("i"),{style:`width:${pc}%`}));bar.setAttribute("role","img");bar.setAttribute("aria-label",pc+"%");
+   c.append(el("p",L(`Путь к цели: ${pc}%`,`Progress to goal: ${pc}%`)),bar);
+  }
  }
+ const hs=heightLog(s);
+ if(hs.length)c.append(chart(L("Рост","Height"),hs.map(x=>({date:x.date,v:x.cm})),L("см","cm"),0));
+ if(!w.length&&!hs.length)c.append(el("p",L("Запиши вес и рост, и здесь появятся графики.","Add your weight and height to see charts here."),"mute"));
+ if(teen&&goal)c.append(el("p",teenNote(),"tip"));
  const f={height:s.height,weight:"",target:s.target},msg=el("p",null,"mute");msg.setAttribute("role","status");
  c.append(field("w2",L("Вес сегодня, кг","Today's weight, kg"),f,"weight"),field("h2in",L("Рост, см","Height, cm"),f,"height"));
  if(goal)c.append(field("t2",L("Цель по весу, кг","Goal weight, kg"),f,"target"));
  c.append(btn(L("Сохранить","Save"),()=>{
-  const e=checkBody(s.goal,f.height,f.weight||last,f.target);if(e){msg.textContent=e;return}
+  const e=checkBody(s.goal,f.height,f.weight||last,goal?f.target:0,teen);if(e){msg.textContent=e;return}
   if(!s.weights&&w.length)s.weights=w;
+  s.heights=heightLog(s);if(f.height&&(f.height!==s.height||!s.heights.length))logHeight(f.height);
   s.h0=s.h0||s.height||f.height||0;s.height=f.height||0;s.target=goal?f.target||0:0;if(f.weight)logWeight(f.weight);save();render();
  },"go"),msg);
  return c;
@@ -902,9 +940,12 @@ function drawForm(box){
  const hero=card(el("div",L("30 дней, чтобы втянуться","30 days to build the habit"),"big"),el("p",L("Дом, зал или турники. С 14 лет. Это не медицинская рекомендация.","Home, gym or bars. Ages 14+. This is not medical advice.")));hero.classList.add("hero");
  if(s)box.append(card(el("h3",updated?L("Приложение обновилось","The app was updated"):L("Начальный экран","Start screen")),el("p",L("Можно продолжить свою программу или составить новую. Новая сотрёт отметки о тренировках, а вес и рабочие веса сохранятся.","Continue your plan or build a new one. A new plan clears completed workouts but keeps body weight and working weights."),"mute"),btn(L("Продолжить программу","Continue my plan"),closeSetup,"go")));
  box.append(hero,group(L("Возраст","Age"),"group",[["14-15","14–15"],["16-17","16–17"],["18-25","18–25"],["26-35","26–35"],["36-45","36–45"],["46+","46+"]]),
-  group(L("Цель","Goal"),"goal",goals(age)),
-  card(el("h3",L("Твои параметры","Your body")),el("p",L("Можно пропустить и указать позже во вкладке «Прогресс».","You can skip this and add it later under Progress."),"mute"),field("fh",L("Рост, см","Height, cm"),form,"height"),field("fw",L("Вес, кг","Weight, kg"),form,"weight"),
-   ...(age!=="adult"?[]:form.goal==="muscle"?[field("ft",L("До скольки кг хочешь набрать?","What weight do you want to reach?"),form,"target")]:form.goal==="loss"?[field("ft",L("До скольки кг хочешь похудеть?","What weight do you want to get down to?"),form,"target")]:[])),
+  (()=>{const c=group(L("Цель","Goal"),"goal",goals(age));
+   // вес, до которого хочется дойти: только взрослым и только для набора или похудения
+   if(canTarget(form.group,age,form.goal))c.append(field("ft",form.goal==="muscle"?L("До скольки кг хочешь набрать?","What weight do you want to reach?"):L("До скольки кг хочешь похудеть?","What weight do you want to get down to?"),form,"target"),el("p",L("Для этой цели укажи ниже ещё рост и текущий вес.","For this goal, also enter your height and current weight below."),"mute"));
+   if(form.group==="16-17"&&form.goal==="muscle")c.append(el("p",teenNote(),"tip"));
+   return c})(),
+  card(el("h3",L("Твои параметры","Your body")),el("p",L("Можно пропустить и указать позже во вкладке «Прогресс».","You can skip this and add it later under Progress."),"mute"),field("fh",L("Рост, см","Height, cm"),form,"height"),field("fw",L("Вес, кг","Weight, kg"),form,"weight")),
   group(L("Где тренируешься","Where you train"),"place",[["home",L("Дома","Home")],["gym",L("В зале","Gym")],["bar",L("На турниках","Outdoor bars")]]));
  if(form.place==="home")box.append(group(L("Что есть дома","Home equipment"),"gear",[["bar",L("Турник","Pull-up bar")],["dips",L("Брусья","Dip bars")],["db",L("Гантели","Dumbbells")],["band",L("Резинка","Band")]],true));
  box.append(group(L("Опыт","Experience"),"level",[[0,L("С нуля","New")],[1,L("1–6 месяцев","1–6 months")],[2,L("6–18 месяцев","6–18 months")],[3,L("От 18 месяцев","18+ months")]]),
@@ -915,16 +956,18 @@ function drawForm(box){
  label.append(ok,L("Нет травм и болезней, требующих совета врача. Если мне меньше 18, родители разрешили","I have no injuries or conditions that need a doctor's advice. If I'm under 18, my parents agreed"));
  box.append(card(label,btn(L("Составить программу","Build my plan"),()=>{
   if(!ok.checked){msg.textContent=L("Отметь пункт выше. Если есть сомнения, спроси врача или родителей.","Tick the box above. If unsure, ask a doctor or your parents.");return}
-  const target=age==="adult"&&(form.goal==="muscle"||form.goal==="loss")?form.target||0:0;
+  const target=canTarget(form.group,age,form.goal)?form.target||0:0;
   if(!form.wd.length){msg.textContent=L("Выбери хотя бы один день недели.","Pick at least one weekday.");return}
-  const bad=checkBody(form.goal,form.height,form.weight,target);if(bad){msg.textContent=bad;return}
+  const bad=checkBody(form.goal,form.height,form.weight,target,age==="teen");if(bad){msg.textContent=bad;return}
   const old=s||{},xpBase=s?xpTotal():0;
   s={v:3,xpBase,build:BUILD,start:today(),log:old.log||{},food:old.food||{},hist:{},my:{},gear:form.gear,age,group:form.group,goal:form.goal,place:form.place,level:form.level,days:form.wd.length,wd:[...form.wd].sort((a,b)=>a-b),time:form.time,focus:form.level>1?form.focus||[]:[],adj:old.level===form.level?old.adj||0:0,last:s?lastDate():"",boost:old.level===form.level&&old.place===form.place?old.boost||0:0,done:{},sets:{},sub:getSub()};
   s.height=form.height||0;s.h0=old.h0||old.height||s.height;s.target=target;s.weights=old.weights||[];s.w0=old.w0;s.body=old.body;if(form.weight)logWeight(form.weight);
+  s.heights=old.heights||heightLog(old);if(form.height)logHeight(form.height);
   setup=false;updated=false;turns.length=0;restEnd=0;stopWork();playDay=null;sel=0;tab="day";summary=null;save();render();scrollTo(0,0);
  },"go"),msg));
 }
 let sample=null,dict=null,busy=false,listening=false,voice=false,status="";
+try{voice=localStorage.getItem("fit30voice")==="1"}catch(e){}
 const turns=[];
 const ready=(async()=>{try{if(window.claude){sample=await window.claude.use("sample");dict=await window.claude.use("dictation")}}catch(e){}
 // вне Claude: распознавание речи самого браузера, если оно есть
@@ -943,7 +986,49 @@ function browserDictation(){
   stop:async()=>{if(rec)rec.stop()}};
 }
 function orbState(){const o=$("big");if(!o)return;o.className="orb"+(listening?" live":busy?" think":"");$("hint").textContent=status||(listening?L("Слушаю. Нажми круг, когда закончишь","Listening. Tap the circle when done"):busy?L("Думаю…","Thinking…"):dict?L("Нажми круг и говори","Tap the circle and talk"):L("Напиши вопрос или надиктуй через микрофон на клавиатуре","Type, or dictate with your keyboard's microphone"))}
-function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang==="ru"?"ru-RU":"en-US";speechSynthesis.speak(u)}catch(e){}}
+// озвучка есть не везде: например, внутри Telegram на Android телефон часто её не даёт
+const canSpeak=()=>!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
+if(canSpeak())try{speechSynthesis.getVoices()}catch(e){}
+let speakTimer=0;
+const langCode=()=>lang==="ru"?"ru":"en";
+// чем выше оценка, тем естественнее обычно звучит голос
+const voiceScore=v=>(/natural|neural|premium|enhanced|улучш|siri/i.test(v.name+v.voiceURI)?4:0)+(/google|milena|милена|yuri|юрий|katya|катя|svetlana|dariya|samantha/i.test(v.name)?2:0)-(/compact|espeak|eloquence/i.test(v.name+v.voiceURI)?5:0);
+function voiceList(){try{return speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith(langCode())).sort((a,b)=>voiceScore(b)-voiceScore(a))}catch(e){return []}}
+const pref=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
+const setPref=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const voiceName=()=>pref("fit30vname-"+langCode(),"");
+const voiceRate=()=>+pref("fit30rate","0.95")||0.95;
+const pickVoice=()=>{const a=voiceList();return a.find(v=>v.name===voiceName())||a[0]};
+// убираем значки и сокращения, которые голос читает некрасиво
+const sayable=t=>{let x=t.replace(/[\p{Extended_Pictographic}\uFE0F•★☆▶›✓«»"]/gu,"").replace(/·/g,",");
+ return lang==="ru"?x.replace(/(\d+)\s*×\s*(\d+)/g,"$1 по $2").replace(/(\d)\s*сек(?![а-я])/g,"$1 секунд").replace(/(\d)\s*мин(?![а-я])/g,"$1 минут"):x.replace(/(\d+)\s*×\s*(\d+)/g,"$1 sets of $2")};
+function voiceBox(){
+ const box=$("voicebox");if(!box)return;box.textContent="";box.hidden=!(voice&&canSpeak());if(box.hidden)return;
+ const select=(id,label,options,value,onchange)=>{const e=el("select");e.id=id;e.setAttribute("aria-label",label);options.forEach(([v,n])=>{const o=el("option",n);o.value=v;e.append(o)});e.value=value;e.onchange=()=>{onchange(e.value);speak(L("Привет! Так я буду звучать.","Hi! This is how I will sound."))};return e};
+ const a=voiceList();
+ if(a.length)box.append(select("vname",L("Голос","Voice"),a.map(v=>[v.name,v.name]),pickVoice().name,v=>setPref("fit30vname-"+langCode(),v)));
+ box.append(select("vrate",L("Скорость","Speed"),[["0.85",L("Медленно","Slow")],["0.95",L("Обычно","Normal")],["1.1",L("Быстро","Fast")]],String(voiceRate()),v=>setPref("fit30rate",v)));
+}
+if(canSpeak())try{speechSynthesis.addEventListener("voiceschanged",voiceBox)}catch(e){}
+function noSound(){status=L("Телефон не дал озвучить ответ. Проверь громкость и беззвучный режим или открой приложение в браузере.","Your phone couldn't read the answer aloud. Check volume and silent mode, or open the app in a browser.");orbState()}
+function hush(){clearTimeout(speakTimer);try{speechSynthesis.cancel()}catch(e){}}
+function speak(t){
+ if(!canSpeak()){noSound();return}
+ try{
+  hush();status="";
+  const code=langCode(),v=pickVoice();
+  let started=false;
+  // длинный текст читаем по предложениям: иначе некоторые телефоны обрывают речь
+  (sayable(t).match(/[^.!?\n]+[.!?]*/g)||[]).map(x=>x.trim()).filter(Boolean).forEach(part=>{
+   const u=new SpeechSynthesisUtterance(part);u.lang=code==="ru"?"ru-RU":"en-US";if(v)u.voice=v;u.rate=voiceRate();u.pitch=1;
+   u.onstart=()=>{started=true;clearTimeout(speakTimer)};
+   u.onerror=e=>{if(e.error!=="interrupted"&&e.error!=="canceled")noSound()};
+   speechSynthesis.speak(u);
+  });
+  speechSynthesis.resume();
+  speakTimer=setTimeout(()=>{if(!started&&!speechSynthesis.speaking)noSound()},3000);
+ }catch(e){noSound()}
+}
 // поиск упражнения в вопросе, даже в другом падеже
 function findEx(q){
  const x=q.toLowerCase().replace(/ё/g,"е");
@@ -1051,7 +1136,12 @@ async function send(q,spoken){
 }
 function drawChat(){
  const c=$("chat");c.textContent="";
- const head=add(el("div",null,"line"),el("h2",L("Помощник","Coach helper")),btn(voice?L("Звук: вкл","Sound: on"):L("Звук: выкл","Sound: off"),()=>{voice=!voice;if(!voice)try{speechSynthesis.cancel()}catch(e){}drawChat()}),btn(L("Закрыть","Close"),closeChat));
+ const head=add(el("div",null,"line"),el("h2",L("Помощник","Coach helper")),btn(voice?L("Звук: вкл","Sound: on"):L("Звук: выкл","Sound: off"),()=>{
+  voice=!voice;status="";try{localStorage.setItem("fit30voice",voice?"1":"0")}catch(e){}
+  drawChat();
+  // сразу читаем последний ответ: слышно, что звук работает, а iPhone разрешает озвучку после нажатия
+  if(voice){const last=[...turns].reverse().find(x=>x.role==="assistant");speak(last?last.content:L("Звук включён.","Sound is on."))}else hush()
+ }),btn(L("Закрыть","Close"),closeChat));
  head.firstChild.id="chattitle";
  const orb=btn("",()=>{if(!dict){$("ask").focus();return}status="";
   if(listening){dict.stop().catch(()=>{});return}
@@ -1062,12 +1152,13 @@ function drawChat(){
  const msgs=el("div");msgs.id="msgs";msgs.setAttribute("aria-live","polite");
  const i=el("input");i.id="ask";i.type="text";i.maxLength=500;i.placeholder=L("Вопрос по тренировке","Ask about your workout");i.setAttribute("aria-label",i.placeholder);
  i.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send(i.value)};
- c.append(head,orb,hint,msgs,add(el("div",null,"line"),i,btn(L("Отправить","Send"),()=>send(i.value),"go")));
+ const vb=el("div",null,"line");vb.id="voicebox";
+ c.append(head,vb,orb,hint,msgs,add(el("div",null,"line"),i,btn(L("Отправить","Send"),()=>send(i.value),"go")));
  if(!turns.length)bubble("assistant",L("Привет! Спроси про технику, отдых или сегодняшнюю тренировку.","Hi! Ask about technique, rest or today's workout."));
- turns.forEach(t=>bubble(t.role,t.content));orbState();
+ turns.forEach(t=>bubble(t.role,t.content));orbState();voiceBox();
 }
 function openChat(){$("chat").hidden=false;drawChat()}
-function closeChat(){$("chat").hidden=true;if(dict&&listening){const i=$("ask");if(i)i.value="";dict.stop().catch(()=>{})}try{speechSynthesis.cancel()}catch(e){}const h=$("helpbtn");if(h)h.focus()}
+function closeChat(){clearTimeout(speakTimer);status="";$("chat").hidden=true;if(dict&&listening){const i=$("ask");if(i)i.value="";dict.stop().catch(()=>{})}try{speechSynthesis.cancel()}catch(e){}const h=$("helpbtn");if(h)h.focus()}
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("chat").hidden)closeChat()});
 function render(){
  settleStale();
