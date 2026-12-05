@@ -125,7 +125,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=45;
+const BUILD=46;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -162,7 +162,7 @@ const lockedOut=()=>paywallOn()&&!trialOn()&&!((s&&s.sub)||getSub());
 // умным напоминаниям нужны дата последней тренировки и серия
 const myStat=()=>s?{last:s.last||"",streak:streak()}:null;
 async function sendStat(){
- if(!apiOn()||!s||!(srv&&srv.remind&&srv.remind.on))return;
+ if(!apiOn()||!s||!(srv&&(srv.remind&&srv.remind.on||srv.invited&&!srv.invited.done)))return;
  const st=myStat(),key=JSON.stringify(st);if(getJson("fit30stat").key===key)return;
  try{await api("/api/stat",{stat:st});setPrefJson("fit30stat",{key})}catch(e){}
 }
@@ -879,6 +879,26 @@ function avatar(){
  else a.textContent=letter;
  return a;
 }
+// v46: бонусы за друзей. Тариф без учёта бонусных дней
+const ownPlan=()=>srv&&srv.ref&&srv.ref.until?srv.paid:myPlan().id;
+// «Позвать друга»: появляется, когда сервер уже умеет считать приглашения
+function refCard(){
+ const u=tgUser(),r=srv&&srv.ref;if(!apiOn()||!r||!u)return null;
+ const c=card(el("h2",L("Позвать друга","Invite a friend")),
+  el("p",L("Друг сделает 3 тренировки в разные дни: тебе 7 дней Pro, ему ещё 7 бесплатных дней.","Your friend does 3 workouts on different days: you get 7 days of Pro, they get 7 extra free days.")),
+  el("p",L("Друг впервые оформит подписку: тебе 30 дней Pro.","Your friend subscribes for the first time: you get 30 days of Pro.")),
+  btn(L("Позвать друга","Invite a friend"),()=>{
+   const link=`https://t.me/trenirovki30_bot?start=r${u.id}`,text=L("Тренируюсь по плану на 30 дней. Присоединяйся: нажми «Старт», потом «Открыть тренировки». С 14 лет.","I'm following a 30-day workout plan. Join me: tap Start, then Open workouts. Ages 14+.");
+   TGW().openTelegramLink("https://t.me/share/url?url="+encodeURIComponent(link)+"&text="+encodeURIComponent(text));
+  },"go"),
+  tiles([[r.came,L("Пришли","Joined")],[r.done,L("Сделали 3 тренировки","Did 3 workouts")],[r.paid,L("Оформили подписку","Subscribed")],[r.earned+" / 90",L("Бонусных дней","Bonus days")]]));
+ if(r.until)c.append(el("p",L(`Бонусный Pro действует до ${dateText(new Date(r.until*1000))}.`,`Bonus Pro is active until ${dateText(new Date(r.until*1000))}.`),"tip"));
+ if(r.bank)c.append(el("p",L(`Ждут своего часа: ${r.bank} дн. Pro. Они включатся, когда понадобятся, и не сгорают.`,`Saved: ${r.bank} days of Pro. They switch on when needed and don't expire.`),"tip"));
+ const f=srv.invited;
+ if(f&&!f.done)c.append(el("p",L(`Тебя пригласили: ${f.workouts} из 3 тренировок до +7 бесплатных дней.`,`You were invited: ${f.workouts} of 3 workouts to get +7 free days.`),"tip"));
+ c.append(el("p",L("Считаются только новые люди, которые ещё не пользовались приложением.","Only people who haven't used the app yet count."),"mute"));
+ return c;
+}
 function drawProfile(){
  const b=$("profile"),p=myPlan();b.textContent="";b.onclick=openSubs;
  b.append(avatar(),add(el("span"),el("b",userName()||L("Гость","Guest")),el("small",p.id==="free"?L("Тарифы ›","Plans ›"):L(p.name[0],p.name[1])+" ›")));
@@ -888,14 +908,16 @@ function openSubs(){
  const title=el("h2",L("Тарифы","Plans"));title.id="sheettitle";let taps=0;title.onclick=()=>{if(++taps>=5){taps=0;try{localStorage.setItem("fit30dev",devOn()?"0":"1")}catch(e){}openSubs()}};
  box.append(card(add(el("div",null,"who"),avatar(),add(el("span"),el("b",userName()||L("Гость","Guest")),el("span",L("Твой тариф: ","Your plan: ")+L(myPlan().name[0],myPlan().name[1]),"mute")))),title,btn(L("Закрыть","Close"),close),el("p",!paywallOn()?L("Сейчас все функции бесплатны. Когда подключим оплату, тарифы будут такими.","Everything is free for now. When payments launch, the plans will look like this."):trialOn()?L("Идут бесплатные 30 дней: доступны все функции.","Your free 30 days are running: all features are open."):L("Бесплатные 30 дней закончились.","The free 30 days are over."),"mute"));
  if(apiOn()&&srv&&srv.admin)box.append(btn(L("Панель владельца","Owner panel"),openAdmin));
+ const rc=refCard();
  PLANS.forEach(p=>{
   const c=card(el("h3",L(p.name[0],p.name[1])+(STARS[p.id]?` · ${STARS[p.id]} ⭐`+L(" в месяц"," / month"):"")+(p.id===cur?L(" · сейчас у тебя"," · your plan"):"")));
   p.items.forEach(([ru,en,st0])=>{const st=st0==="api"?(apiOn()?1:0):st0;c.append(el("p",(st===1?"✓ ":"• ")+L(ru,en)+(st===0?L(" · скоро"," · soon"):"")))});
-  if(apiOn()&&p.id!=="free"&&p.id!==cur)c.append(btn(L("Оформить","Subscribe")+` · ${STARS[p.id]} ⭐`,()=>buy(p.id),"go"));
+  if(apiOn()&&p.id!=="free"&&p.id!==ownPlan())c.append(btn(L("Оформить","Subscribe")+` · ${STARS[p.id]} ⭐`,()=>buy(p.id),"go"));
   else if(!apiOn()&&devOn()&&s&&p.id!==cur)c.append(btn(L("Включить для проверки","Switch on for testing"),()=>{s.sub=p.id;save();openSubs();render()}));
   else if(!devOn()&&p.id!=="free"&&p.id!==cur)c.append(el("p",L("Скоро","Soon"),"tip"));
   box.append(c);
  });
+ if(rc)box.append(rc);
  const sm=el("p",null,"mute");sm.id="subsmsg";sm.setAttribute("role","status");box.append(sm);
  box.hidden=false;box.scrollTop=0;box.querySelector("button").focus();
 }
@@ -906,8 +928,8 @@ async function buy(id){
   t.openInvoice(r.link,async st=>{
    if(st==="paid"){m.textContent=L("Оплачено. Обновляю тариф, это может занять пару минут…","Paid. Updating your plan, this can take a couple of minutes…");
     // сервер получает платёж с небольшой задержкой: спрашиваем несколько раз
-    for(let k=0;k<45;k++){await loadMe();if(myPlan().id===id)break;await new Promise(r=>setTimeout(r,3000))}
-    openSubs();if(myPlan().id!==id)$("subsmsg").textContent=L("Оплата прошла, тариф появится в течение пары минут.","Payment went through; your plan will appear within a couple of minutes.")}
+    for(let k=0;k<45;k++){await loadMe();if(ownPlan()===id)break;await new Promise(r=>setTimeout(r,3000))}
+    openSubs();if(ownPlan()!==id)$("subsmsg").textContent=L("Оплата прошла, тариф появится в течение пары минут.","Payment went through; your plan will appear within a couple of minutes.")}
    else if(st==="cancelled")m.textContent=L("Оплата отменена.","Payment cancelled.");
    else if(st==="failed")m.textContent=L("Оплата не прошла. Попробуй ещё раз.","Payment failed. Try again.");
   });
@@ -970,6 +992,7 @@ function drawStats(box){
  if(s.age==="adult")all.push(["≈"+sum("kcal"),L("Ккал всего","Total kcal")]);
  box.append(card(el("h2",L("Мой прогресс","My progress")),tiles(all)));
  box.append(reviewCard(),bodyCard());
+ const rc=refCard();if(rc)box.append(rc);
  const total=plan().filter(x=>x!=="rest").length,aw=el("div",null,"tiles");
  [[1,L("Первый шаг","First step")],[3,L("Разогрелся","Warmed up")],[7,L("Привычка","Habit")],[total,L("Весь план","Whole plan")]].forEach(([need,name])=>{const got=n>=need;aw.append(add(el("div",null,got?"tile":"card"),el("b",got?"★":"☆"),el("p",name),el("p",got?L("Получено","Unlocked"):`${n} / ${need}`,"mute")))});
  box.append(card(el("h2",L("Достижения","Achievements")),aw));
@@ -1397,5 +1420,5 @@ else{
 }
 </script>
 
-<script>try{const w=Telegram.WebApp;w.ready();w.expand();w.disableVerticalSwipes&&w.disableVerticalSwipes()}catch(e){}</script>
+<script>try{const t=Telegram.WebApp;t.ready();t.expand();t.disableVerticalSwipes&&t.disableVerticalSwipes()}catch(e){}</script>
 </body></html>
