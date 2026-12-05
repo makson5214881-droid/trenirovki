@@ -62,7 +62,7 @@ header .chips{flex-wrap:nowrap;flex:none}header .chips button{padding:9px 10px;f
 .ava{width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,#2f6bf0,#0e7d6b);color:#fff;font:800 18px Unbounded,system-ui,sans-serif}
 .ava img{width:100%;height:100%;object-fit:cover}
 .badge.lock{background:var(--soft);color:var(--mute)}.card.here{border:2px solid var(--accent)}
-.chart{display:grid;gap:6px}select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0;width:100%}#voicebox select{flex:1 1 0;width:0}#voicebox #vrate{flex:0 0 118px}
+.chart{display:grid;gap:6px}select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0;width:100%}
 #chat .line{flex-wrap:wrap}#chat .line h2{min-width:0;font-size:16px}
 #chat{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px);padding-inline:max(16px,calc(50% - 224px))}
 #big{width:104px;height:104px;align-self:center;flex:none}
@@ -132,7 +132,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=49;
+const BUILD=50;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -1183,13 +1183,12 @@ function drawForm(box){
   setup=false;updated=false;turns.length=0;restEnd=0;stopWork();playDay=null;sel=0;tab="day";summary=null;save();render();scrollTo(0,0);
  },"go"),msg));
 }
-let sample=null,dict=null,busy=false,listening=false,voice=false,status="";
-try{voice=localStorage.getItem("fit30voice")==="1"}catch(e){}
+let sample=null,dict=null,busy=false,listening=false,status="";
 const turns=[];
 const ready=(async()=>{try{if(window.claude){sample=await window.claude.use("sample");dict=await window.claude.use("dictation")}}catch(e){}
 // вне Claude: распознавание речи самого браузера, если оно есть
  if(!dict)dict=browserDictation();
- if(dict){dict.onFinal(({text})=>{const i=$("ask");if(i)i.value=(i.value+text).trimStart()});dict.onState(({state})=>{const was=listening;listening=state!=="idle";orbState();if(was&&!listening){const i=$("ask");if(i&&i.value.trim())send(i.value,true)}})}})();
+ if(dict){dict.onFinal(({text})=>{const i=$("ask");if(i)i.value=(i.value+text).trimStart()});dict.onState(({state})=>{const was=listening;listening=state!=="idle";orbState();if(was&&!listening){const i=$("ask");if(i&&i.value.trim())send(i.value)}})}})();
 function browserDictation(){
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!R||window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)return null;
@@ -1203,63 +1202,6 @@ function browserDictation(){
   stop:async()=>{if(rec)rec.stop()}};
 }
 function orbState(){const o=$("big");if(!o)return;o.className="orb"+(listening?" live":busy?" think":"");$("hint").textContent=status||(listening?L("Слушаю. Нажми круг, когда закончишь","Listening. Tap the circle when done"):busy?L("Думаю…","Thinking…"):dict?L("Нажми круг и говори","Tap the circle and talk"):L("Напиши вопрос или надиктуй через микрофон на клавиатуре","Type, or dictate with your keyboard's microphone"))}
-// озвучка есть не везде: например, внутри Telegram на Android телефон часто её не даёт
-const canSpeak=()=>!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
-if(canSpeak())try{speechSynthesis.getVoices()}catch(e){}
-let speakTimer=0;
-const langCode=()=>lang==="ru"?"ru":"en";
-// чем выше оценка, тем естественнее обычно звучит голос
-const voiceScore=v=>(/natural|neural|premium|enhanced|улучш|siri/i.test(v.name+v.voiceURI)?4:0)+(/google|milena|милена|yuri|юрий|katya|катя|svetlana|dariya|samantha/i.test(v.name)?2:0)-(/compact|espeak|eloquence/i.test(v.name+v.voiceURI)?5:0);
-function voiceList(){try{return speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith(langCode())).sort((a,b)=>voiceScore(b)-voiceScore(a))}catch(e){return []}}
-const pref=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
-const setPref=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-const voiceName=()=>pref("fit30vname-"+langCode(),"");
-const voiceRate=()=>+pref("fit30rate","0.95")||0.95;
-const pickVoice=()=>{const a=voiceList();return a.find(v=>v.name===voiceName())||a[0]};
-// убираем значки и сокращения, которые голос читает некрасиво
-const sayable=t=>{let x=t.replace(/[\p{Extended_Pictographic}\uFE0F•★☆▶›✓«»"]/gu,"").replace(/·/g,",");
- return lang==="ru"?x.replace(/(\d+)\s*×\s*(\d+)/g,"$1 по $2").replace(/(\d)\s*сек(?![а-я])/g,"$1 секунд").replace(/(\d)\s*мин(?![а-я])/g,"$1 минут"):x.replace(/(\d+)\s*×\s*(\d+)/g,"$1 sets of $2")};
-function voiceBox(){
- const box=$("voicebox");if(!box)return;box.textContent="";box.hidden=!voice;if(box.hidden)return;
- const test=btn(L("Проверить звук","Test sound"),soundTest);test.style.flex="none";
- if(!canSpeak()){box.append(test);return}
- const select=(id,label,options,value,onchange)=>{const e=el("select");e.id=id;e.setAttribute("aria-label",label);options.forEach(([v,n])=>{const o=el("option",n);o.value=v;e.append(o)});e.value=value;e.onchange=()=>{onchange(e.value);speak(L("Привет! Так я буду звучать.","Hi! This is how I will sound."))};return e};
- const a=voiceList();
- if(a.length)box.append(select("vname",L("Голос","Voice"),a.map(v=>[v.name,v.name]),pickVoice().name,v=>setPref("fit30vname-"+langCode(),v)));
- box.append(test,select("vrate",L("Скорость","Speed"),[["0.85",L("Медленно","Slow")],["0.95",L("Обычно","Normal")],["1.1",L("Быстро","Fast")]],String(voiceRate()),v=>setPref("fit30rate",v)));
-}
-if(canSpeak())try{speechSynthesis.addEventListener("voiceschanged",voiceBox)}catch(e){}
-let soundReport="";
-function noSound(){status=(soundReport?soundReport+" ":"")+L("Телефон не дал озвучить ответ. Проверь громкость и беззвучный режим или открой приложение в браузере.","Your phone couldn't read the answer aloud. Check volume and silent mode, or open the app in a browser.");orbState()}
-const HOWVOICE=()=>L("Windows: Параметры → Время и язык → Речь → Добавить голоса → Русский. iPhone: Настройки → Универсальный доступ → Устный контент → Голоса. Android: Настройки → поиск «Синтез речи».","Add a voice in your system's speech settings.");
-// сначала сигнал (работает ли звук вообще), потом голос, и отчёт, что есть на устройстве
-function soundTest(){
- try{audio=audio||new AudioContext();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=660;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}
- let all=0;try{all=speechSynthesis.getVoices().length}catch(e){}
- const report=L(`Был короткий сигнал? Голосов на устройстве: ${all}, на русском: ${canSpeak()?voiceList().length:0}${canSpeak()?"":" (здесь озвучка не поддерживается)"}.`,`Did you hear a beep? Voices on this device: ${all}, for this language: ${canSpeak()?voiceList().length:0}${canSpeak()?"":" (speech isn't supported here)"}.`);
- speak(L("Проверка звука. Раз, два, три.","Sound check. One, two, three."));
- soundReport=report;
- if(!status.startsWith(report))status=report+(status?" "+status:"");orbState();
-}
-function hush(){soundReport="";clearTimeout(speakTimer);try{speechSynthesis.cancel()}catch(e){}}
-function speak(t){
- if(!canSpeak()){noSound();return}
- try{
-  if(speechSynthesis.getVoices().length&&!voiceList().length){status=L("На этом устройстве нет русского голоса. ","This device has no voice for this language. ")+HOWVOICE();orbState();return}
-  hush();status="";
-  const code=langCode(),v=pickVoice();
-  let started=false;
-  // длинный текст читаем по предложениям: иначе некоторые телефоны обрывают речь
-  (sayable(t).match(/[^.!?\n]+[.!?]*/g)||[]).map(x=>x.trim()).filter(Boolean).forEach(part=>{
-   const u=new SpeechSynthesisUtterance(part);u.lang=code==="ru"?"ru-RU":"en-US";if(v)u.voice=v;u.rate=voiceRate();u.pitch=1;
-   u.onstart=()=>{started=true;clearTimeout(speakTimer)};
-   u.onerror=e=>{if(e.error!=="interrupted"&&e.error!=="canceled")noSound()};
-   speechSynthesis.speak(u);
-  });
-  speechSynthesis.resume();
-  speakTimer=setTimeout(()=>{if(!started&&!speechSynthesis.speaking)noSound()},3000);
- }catch(e){noSound()}
-}
 // поиск упражнения в вопросе, даже в другом падеже
 function findEx(q){
  const x=q.toLowerCase().replace(/ё/g,"е");
@@ -1387,7 +1329,7 @@ async function serverAi(){
  }catch(e){status=failed}
  return "";
 }
-async function send(q,spoken){
+async function send(q){
  q=q.trim().slice(0,500);if(!q||busy)return;
  busy=true;status="";const i=$("ask");if(i)i.value="";bubble("user",q);turns.push({role:"user",content:q});const m=bubble("assistant","…");orbState();
  let a="";await ready;
@@ -1405,33 +1347,25 @@ async function send(q,spoken){
  if(found&&/гантел/i.test(found)&&s.place==="home"&&!(s.gear||[]).includes("db"))bubble("assistant",L("В твоей программе это упражнение не добавить: нужны гантели. Отметь их на начальном экране, если они есть.","This one needs dumbbells, so it can't be added to your plan. Select them on the start screen if you have them."));
  if(found&&canAdd(found)&&$("msgs")){const b=btn(L("Добавить в сегодня: ","Add to today: ")+exName(found),()=>{if(addExercise(found)){b.textContent=L("Добавлено","Added");b.disabled=true}else b.textContent=L("Уже 10 упражнений","Already 10 exercises")});b.style.flex="none";$("msgs").append(b)}
  const box=$("msgs");if(box)box.scrollTop=box.scrollHeight;
- if((spoken||voice)&&!$("chat").hidden)speak(a);
 }
 function drawChat(){
  const c=$("chat");c.textContent="";
- const head=add(el("div",null,"line"),el("h2",L("Помощник","Coach helper")),btn(voice?L("Звук: вкл","Sound: on"):L("Звук: выкл","Sound: off"),()=>{
-  voice=!voice;status="";try{localStorage.setItem("fit30voice",voice?"1":"0")}catch(e){}
-  drawChat();
-  // сразу читаем последний ответ: слышно, что звук работает, а iPhone разрешает озвучку после нажатия
-  if(voice){const last=[...turns].reverse().find(x=>x.role==="assistant");speak(last?last.content:L("Звук включён.","Sound is on."))}else hush()
- }),btn(L("Закрыть","Close"),closeChat));
+ const head=add(el("div",null,"line"),el("h2",L("Помощник","Coach helper")),btn(L("Закрыть","Close"),closeChat));
  head.firstChild.id="chattitle";
  const orb=btn("",()=>{if(!dict){$("ask").focus();return}status="";
   if(listening){dict.stop().catch(()=>{});return}
-  try{speechSynthesis.cancel()}catch(e){}
   dict.start().catch(e=>{if(e.code!=="stopped"){status=L("Микрофон не включился. Напиши вопрос","The microphone didn't start. Type your question");if(e.code==="not_granted"||e.code==="unavailable")dict=null;orbState()}})},"orb");
  orb.id="big";orb.setAttribute("aria-label",L("Говорить с помощником","Talk to the helper"));
  const hint=el("p",null,"mute");hint.id="hint";hint.style.textAlign="center";hint.setAttribute("role","status");
  const msgs=el("div");msgs.id="msgs";msgs.setAttribute("aria-live","polite");
  const i=el("input");i.id="ask";i.type="text";i.maxLength=500;i.placeholder=L("Вопрос по тренировке","Ask about your workout");i.setAttribute("aria-label",i.placeholder);
  i.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send(i.value)};
- const vb=el("div",null,"line");vb.id="voicebox";
- c.append(head,vb,orb,hint,msgs,add(el("div",null,"line"),i,btn(L("Отправить","Send"),()=>send(i.value),"go")));
+ c.append(head,orb,hint,msgs,add(el("div",null,"line"),i,btn(L("Отправить","Send"),()=>send(i.value),"go")));
  if(!turns.length)bubble("assistant",L("Привет! Спроси про технику, отдых или сегодняшнюю тренировку.","Hi! Ask about technique, rest or today's workout.")+(aiWait()?" "+aiWaitText(aiWait())+L(" Пока отвечают готовые советы."," Ready-made tips answer for now."):apiOn()?L(" Отвечает нейросеть, она может ошибаться. Вопросов в день: 7, в Pro 30."," Answers come from an AI and can be wrong. 7 questions a day, 30 with Pro."):""));
- turns.forEach(t=>bubble(t.role,t.content));orbState();voiceBox();
+ turns.forEach(t=>bubble(t.role,t.content));orbState();
 }
 function openChat(){$("chat").hidden=false;drawChat()}
-function closeChat(){clearTimeout(speakTimer);status="";$("chat").hidden=true;if(dict&&listening){const i=$("ask");if(i)i.value="";dict.stop().catch(()=>{})}try{speechSynthesis.cancel()}catch(e){}const h=$("helpbtn");if(h)h.focus()}
+function closeChat(){status="";$("chat").hidden=true;if(dict&&listening){const i=$("ask");if(i)i.value="";dict.stop().catch(()=>{})}const h=$("helpbtn");if(h)h.focus()}
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("chat").hidden)closeChat()});
 let lastScreen="";
 function render(){
