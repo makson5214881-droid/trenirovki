@@ -125,7 +125,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=42;
+const BUILD=43;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -1198,7 +1198,7 @@ function findEx(q){
 const words=x=>" "+x.replace(/[^a-zа-я0-9]+/g," ").trim()+" ";
 // боль и тревожные признаки: проверяются раньше всего
 function isPain(x){
- const w=words(x).replace(/ плохо (получа\S*|выход\S*|дается|даётся) /g," ");
+ const w=words(x).replace(/ плохо (получа\S*|выход\S*|дается|даётся|спал\S*|сплю|спится|выспал\S*) /g," ");
  if(/ (боль|боли|болью|болей|болит|болят|болел|болела|болело|болели|болеть|больно|заболел\S*|разболел\S*|побалива\S*|болезнен\S*) /.test(w))return true;
  if(/крепатур|мышц\S* (ноют|ноет)/.test(w))return false;
  return / (ноет|ноют|травм\S*|кружит\S*|головокруж\S*|тошн\S*|мутит|обморок\S*|онемел\S*|немеет|опух\S*|отек\S*|потянул\S*|прихватил\S*|стрельнул\S*|стреляет|прострел\S*|заклинил\S*|заклинивает|свело|сводит|судорог\S*|хрустнул\S*|щёлкнул\S*|щелкнул\S*|тянет|давит|жжёт|жжет|печёт|печет|колет|покалыва\S*|плохо|дурно|растянул\S*|защемил\S*|hurts?|hurting|pain\S*|dizz\S*|injur\S*|faint\S*|numb) /.test(w)||/темне\S* в глазах|в глазах (по)?темне|(трудно|тяжело|не могу) дышать|колет в (груди|боку)|сердце (колет|давит)|chest pain|can t breathe/.test(w);
@@ -1272,8 +1272,19 @@ function rules(){
  return "You are the workout helper inside a 30-day training app. Answer questions about workouts, technique of any common exercise (also ones not in today's list, e.g. lateral raises), warm-up, rest and recovery; politely decline unrelated topics. Reply in "+(lang==="ru"?"Russian":"English")+", in at most 4 short plain-text sentences, no markdown. You cannot see the user. For pain, chest pain, fainting or injury: tell them to stop and get help from an adult or a doctor; do not diagnose. Never advise drugs, steroids or training through pain."+(s.age==="teen"?" The user is a minor: moderate load only, no training to failure, no max attempts, never discuss calories, diets, weight loss or supplements.":"")+`\nUser: age group ${s.group||s.age}, goal ${s.goal||"fit"}, trains at ${s.place}, experience level ${s.level} of 3. Today: day ${sel+1}, `+(list.length?list.map(([n,d])=>`${EN[n][0]} ${dose(d)}`).join("; "):"rest day")+".";
 }
 function bubble(role,text){const m=el("div",text,"msg"+(role==="user"?" me":""));const box=$("msgs");if(box){box.append(m);box.scrollTop=box.scrollHeight}return m}
-// нейросеть на сервере. Боль и ответы по своим данным (итоги, что сегодня) всегда берутся из приложения
-function useServerAi(q){const x=q.toLowerCase().replace(/ё/g,"е");return apiOn()&&!!s&&!isPain(x)&&!(!findEx(q)&&smartTopic(x))}
+// сначала готовые ответы: боль всегда, а остальное только для простых вопросов по базе. Сложные вопросы уходят нейросети
+const FILLER=new Set("а и в во на с со от до за по к у о об для при из под над не ли же бы мне я мой моя мои моё ты твой это эту этот как что какой какая какие каким когда сколько зачем почему где можно нужно надо лучше правильно делать делается сделать выполнять техника технику упражнение упражнения расскажи покажи объясни подскажи пожалуйста привет раз между перед после во время тренировка тренировки тренировку тренировке тренировкой how do does i to the a an of in on for with my me what is are should can much many correctly properly exercise technique please show tell explain between before after during workout".split(" ").map(w=>w.replace(/ё/g,"е")));
+function presetFits(q){
+ const x=q.toLowerCase().replace(/ё/g,"е");
+ if(isPain(x))return true;
+ const key=x.split(/[^a-zа-я0-9]+/).filter(w=>w&&!FILLER.has(w)),n=findEx(q);
+ // упражнение из базы: в вопросе нет ничего, кроме его названия (плюс «дыхание», «отдых», «вес» и т.п.)
+ if(n){const size=(lang==="ru"?n:EN[n][0]).split(/[\s-]+/).filter(w=>w.length>2&&!FILLER.has(w.toLowerCase())).length;return key.length<=size||(key.length<=2&&!!topic(x))}
+ if(smartTopic(x))return smartOn()&&key.length<=3;
+ // вопрос с «не …» обычно сложнее готовой темы
+ return key.length<=2&&!/(^| )не /.test(x)&&!!topic(x);
+}
+function useServerAi(q){return apiOn()&&!!s&&!presetFits(q)}
 async function serverAi(){
  const t=plan()[sel],list=t==="rest"?[]:todayList(t),n=findEx(turns[turns.length-1].content);
  const ctx={lang,age:s.age,group:s.group,goal:s.goal,place:s.place,level:s.level,today:list.map(([k,d])=>`${exName(k)} ${dose(d)}`).join("; "),tech:n?`${exName(n)}: ${(lang==="ru"?TECH[n]:EN[n].slice(1)).join(" ")}`:""};
@@ -1297,6 +1308,7 @@ async function send(q,spoken){
  }
  else if(window.claude)status=L("Нейросеть здесь недоступна, это готовый совет","The AI isn't available here, this is a ready-made tip");
  else if(useServerAi(q))a=await serverAi();
+ if(!a&&!status&&apiOn()&&s&&presetFits(q))status=L("Готовый ответ, вопросы нейросети не тратятся","Ready-made answer, no AI question used");
  if(!a)a=offline(q);
  m.textContent=a;turns.push({role:"assistant",content:a});busy=false;orbState();
  const found=findEx(q);
