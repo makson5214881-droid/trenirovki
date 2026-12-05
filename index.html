@@ -1,4 +1,4 @@
-<!doctype html><html><head><script src="https://telegram.org/js/telegram-web-app.js"></script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="https://telegram.org/js/telegram-web-app.js"></script></head><body>
 <title>Тренировки на 30 дней</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Unbounded:wght@600;800&display=swap">
 <style>
@@ -125,7 +125,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=37;
+const BUILD=38;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -1265,12 +1265,22 @@ function greet(){
  c.append(el("div","★","cup"),title,el("p",phrases[new Date().getDate()%phrases.length]),el("p",info));
  box.textContent="";box.append(c,go);box.hidden=false;go.focus();
 }
-fillForm();
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadMe();else upload()});
-if(s){settleStale();sel=Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)))}
-render();
-greet();
-loadMe();
+// опубликованная в интернете страница работает только внутри Telegram: иначе платный доступ обходится обычным браузером
+const outsideTg=()=>/\.github\.io$/.test(location.hostname)&&!(TGW()&&TGW().initData);
+function gate(){
+ document.querySelector("header").hidden=true;
+ const a=el("a",L("Открыть в Telegram","Open in Telegram"),"btn go");a.href="https://t.me/trenirovki30_bot";a.style.cssText="text-align:center;text-decoration:none;color:var(--on)";
+ $("view").append(card(el("h2",L("Открой в Telegram","Open in Telegram")),el("p",L("Тренировки работают внутри Telegram-бота. Нажми кнопку, затем в боте «Открыть тренировки».","Workouts run inside the Telegram bot. Tap the button, then Open workouts in the bot."),"mute"),a));
+}
+if(outsideTg())gate();
+else{
+ fillForm();
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadMe();else upload()});
+ if(s){settleStale();sel=Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)))}
+ render();
+ greet();
+ loadMe();
+}
 </script>
 
 <script>try{const w=Telegram.WebApp;w.ready();w.expand();w.disableVerticalSwipes&&w.disableVerticalSwipes()}catch(e){}</script>
