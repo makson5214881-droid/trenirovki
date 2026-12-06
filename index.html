@@ -133,7 +133,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=55;
+const BUILD=58;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -189,7 +189,7 @@ function cycleOver(){const lastDay=plan().reduce((a,x,i)=>x!=="rest"?i:a,0);retu
 // новый месяц с теми же настройками: очки, веса и подстройка нагрузки сохраняются
 function nextCycle(){
  if(lockedOut()){openSubs();return}
- s={...s,xpBase:xpTotal(),start:today(),hist:{},done:{},sets:{},added:{},redo:{}};delete s.cur;sel=0;summary=null;playDay=null;listOpen=false;restEnd=0;stopWork();save();render();scrollTo(0,0);
+ s={...s,xpBase:xpTotal(),start:today(),hist:{},done:{},sets:{},added:{},redo:{},pick:{}};delete s.cur;sel=0;summary=null;playDay=null;listOpen=false;restEnd=0;stopWork();save();render();scrollTo(0,0);
 }
 function cycleCard(){
  if(!s||!cycleOver())return null;
@@ -327,14 +327,14 @@ const FOCUS_EX={
 };
 const focusList=()=>s&&s.level>1?(s.focus||[]).filter(g=>FOCUS.some(f=>f[0]===g)):[];
 const focusName=g=>{const f=FOCUS.find(x=>x[0]===g);return L(f[1],f[2])};
-const MAXFOCUS=5;
+const MAXFOCUS=6;
 const toggleFocus=(a,g)=>a.includes(g)?a.filter(x=>x!==g):a.length<MAXFOCUS?[...a,g]:a;
 function focusChips(value,onchange){
  const chips=el("div",null,"chips");
  FOCUS.forEach(([g])=>{const b=btn(focusName(g),()=>onchange(toggleFocus(value,g)));b.setAttribute("aria-pressed",value.includes(g));b.disabled=value.length>=MAXFOCUS&&!value.includes(g);chips.append(b)});
  return chips;
 }
-const focusHint=()=>L("Можно выбрать до 5 групп. Нужно всё тело: ничего не выбирай, обычная программа тренирует всё. Дни акцента идут по очереди, затем день на всё тело для восстановления.","Pick up to 5 groups. Want everything? Pick none: the standard program trains everything. Focus days take turns, followed by a full-body day for recovery.");
+const focusHint=()=>L("Можно выбрать до 6 групп из 7. Выбирать ничего не обязательно: обычная программа тренирует всё тело. Дни акцента идут по очереди, затем день на всё тело для восстановления.","Pick up to 6 of 7 groups. Choosing is optional: the standard program trains the whole body. Focus days take turns, followed by a full-body day for recovery.");
 function sexCard(){
  const busy=!!(s.cur&&(s.cur.paused||s.cur.warm||Object.values(s.cur.sets).some(v=>v))),chips=el("div",null,"chips");
  [["f",L("Женский","Female")],["m",L("Мужской","Male")]].forEach(([v,n])=>{const b=btn(n,()=>{s.sex=v;save();render()});b.setAttribute("aria-pressed",s.sex===v);b.disabled=busy;chips.append(b)});
@@ -346,7 +346,7 @@ function sexCard(){
 function focusCard(){
  const busy=!!(s.cur&&(s.cur.paused||s.cur.warm||Object.values(s.cur.sets).some(v=>v)));
  const c=card(el("h2",L("Акцент на мышцы","Muscle focus")),el("p",focusHint(),"mute"),focusChips(focusList(),v=>{s.focus=v;save();render()}));
- if(focusList().length>=MAXFOCUS)c.append(el("p",L("Выбрано 5. Чтобы тренировать всё поровну, сними выбор.","5 picked. To train everything evenly, clear the selection."),"tip"));
+ if(focusList().length>=MAXFOCUS)c.append(el("p",L("Выбрано 6. Чтобы тренировать всё поровну, сними выбор.","6 picked. To train everything evenly, clear the selection."),"tip"));
  if(busy){c.querySelectorAll("button").forEach(b=>b.disabled=true);c.append(el("p",L("Сначала закончи начатую тренировку.","Finish your current workout first."),"tip"))}
  return c;
 }
@@ -361,6 +361,8 @@ function plan(){
   if(extra>0&&[3,5,6].slice(0,extra).includes(p)){out.push("light");continue}
   out.push(cycle?cycle[n++%cycle.length]:wd.length<4?"full":["legs","push","pull"][n++%3]);
  }
+ // свой выбор групп на день: только взрослым с опытом от 18 месяцев
+ if(s.level===3&&s.age==="adult"&&s.pick)out.forEach((x,i)=>{const g=(s.pick[i]||[]).filter(k=>FOCUS.some(f=>f[0]===k));if(g.length&&x!=="rest"&&x!=="light")out[i]="m:"+g.join(",")});
  return out;
 }
 // по замечаниям тренера: в 14–17 и новичкам эти упражнения не подбираются
@@ -400,7 +402,7 @@ const minutes=()=>s.time||45;
 function exCount(type,i){
  const fit=Math.floor((minutes()-(inGym()?11:7))/(setCount()*(45+longRest())/60));
  const ramp=(s.level>1?9:5+s.level)+Math.floor(i/7);
- return Math.max(3,Math.min(fit,ramp,type==="full"||type.startsWith("f-")?(careful()?7:9):6));
+ return Math.max(3,Math.min(fit,ramp,type==="full"||type.startsWith("f-")||type.startsWith("m:")?(careful()?7:9):6));
 }
 // функции Pro: пока всё бесплатно и в пробные 30 дней открыты всем
 const proOn=()=>!paywallOn()||trialOn()||((s&&s.sub)||getSub())==="pro";
@@ -422,6 +424,7 @@ function dose1(n,i){
 function exercises(type,i){
  if(type==="light")return[["Прогулка","20–30 минут"],["Разминка суставов","5 минут"],["Мягкая растяжка","10 минут"]];
  if(type.startsWith("f-"))return goalSets(focusExercises(type.slice(2),i),i);
+ if(type.startsWith("m:"))return goalSets(pickExercises(type.slice(2).split(","),i),i);
  const hard=!comeback()&&(s.level>1||stronger())?1:0,{E,X}=pools(),need=exCount(type,i)-1;
  const queue=g=>{const m=E[g][hard],r=i%m.length;return [...new Set([...m.slice(r),...m.slice(0,r),...X[g]])]};
  const q=(type==="full"?["legs","push","pull"]:[type]).map(queue),list=[];
@@ -440,6 +443,20 @@ function focusExercises(g,i){
  const core=CORE[i%3],room=need-(list.includes(core)?0:1);
  for(let k=0;list.length<room&&q.some(a=>k<a.length);k++)for(const a of q)if(k<a.length&&list.length<room&&!list.includes(a[k])&&a[k]!==core)list.push(a[k]);
  if(!list.includes(core))list.push(core);
+ return list.map(n=>[n,dose1(n,i)]);
+}
+// день из выбранных групп (до 3): упражнения идут по кругу по группам, в конце корпус
+function pickExercises(gs,i){
+ const {E,X}=pools(),have=Object.values(catalog()).flat(),need=exCount("m:",i)-1;
+ const turn=(a,k)=>a.length?[...a.slice(k%a.length),...a.slice(0,k%a.length)]:a;
+ const legs=[...new Set([...E.legs[1],...X.legs,...E.legs[0]])];
+ const q=gs.map(g=>turn(g==="legs"?legs:FOCUS_EX[g].filter(n=>have.includes(n)),Math.floor(i/7))),list=[];
+ for(let k=0;list.length<need&&q.some(a=>k<a.length);k++)for(const a of q)if(k<a.length&&list.length<need&&!list.includes(a[k]))list.push(a[k]);
+ // если у выбранных групп мало упражнений (например, дома без инвентаря), добираем из основных
+ const fill=["legs","push","pull"].map(k=>[...E[k][1],...X[k]]);
+ const goal=()=>need+(list.some(n=>CORE.includes(n))?1:0);
+ for(let k=0;list.length<goal()&&fill.some(a=>k<a.length);k++)for(const a of fill)if(k<a.length&&list.length<goal()&&!list.includes(a[k]))list.push(a[k]);
+ if(!list.some(n=>CORE.includes(n)))list.push(CORE[i%3]);
  return list.map(n=>[n,dose1(n,i)]);
 }
 // всё, что можно добавить с учётом места, инвентаря и опыта
@@ -517,7 +534,7 @@ function todayList(t){
  return base.concat(extra).map(([n,d])=>[n,t!=="light"&&s.my&&(!comeback()||(s.myAt||{})[n]===today())&&s.my[n]||d]);
 }
 const parse=d=>{const m=d.match(/^(\d+) × (\d+)( сек)?/);return m?{sets:+m[1],reps:m[3]?0:+m[2]}:{sets:1,reps:0}};
-const dayName=t=>t.startsWith("f-")?L("Акцент: ","Focus: ")+focusName(t.slice(2)).toLowerCase():({legs:L("Ноги","Legs"),push:L("Грудь, плечи, трицепс","Chest, shoulders, triceps"),pull:L("Спина и бицепс","Back and biceps"),full:L("Всё тело","Full body"),light:L("Лёгкий день","Light day"),rest:L("Отдых","Rest")})[t];
+const dayName=t=>t.startsWith("m:")?L("Свой выбор: ","Your pick: ")+t.slice(2).split(",").map(g=>focusName(g).toLowerCase()).join(", "):t.startsWith("f-")?L("Акцент: ","Focus: ")+focusName(t.slice(2)).toLowerCase():({legs:L("Ноги","Legs"),push:L("Грудь, плечи, трицепс","Chest, shoulders, triceps"),pull:L("Спина и бицепс","Back and biceps"),full:L("Всё тело","Full body"),light:L("Лёгкий день","Light day"),rest:L("Отдых","Rest")})[t];
 function streak(){let n=0;const P=plan(),last=Math.max(-1,...Object.keys(s.done).map(Number));for(let i=last;i>=0;i--){if(P[i]==="rest")continue;if(!s.done[i])break;n++}return n}
 
 function helper(name){
@@ -742,6 +759,12 @@ function tourCard(){
  c.append(btn(L("Понятно","Got it"),()=>{delete s.tour;save();render()},"go"));
  return c;
 }
+// выбор групп на сегодня: опыт от 18 месяцев, пока не начат ни один подход
+function pickCard(cur){
+ const g=(s.pick||{})[sel]||[],chips=el("div",null,"chips");
+ FOCUS.forEach(([k])=>{const b=btn(focusName(k),()=>{const n=g.includes(k)?g.filter(x=>x!==k):g.length<3?[...g,k]:g;s.pick=s.pick||{};if(n.length)s.pick[sel]=n;else delete s.pick[sel];save();render()});b.setAttribute("aria-pressed",g.includes(k));b.disabled=g.length>=3&&!g.includes(k);chips.append(b)});
+ return card(el("h3",L("Что тренируем сегодня","What to train today")),el("p",L("По желанию: выбери до 3 групп, и тренировка соберётся под них. Ничего не выбирай, и день пройдёт по плану.","Optional: pick up to 3 groups and the workout is built around them. Pick none and the day follows the plan."),"mute"),chips);
+}
 function drawDay(box){
  if(!s.sex)box.append(sexCard());
  if(s.tour)box.append(tourCard());
@@ -785,6 +808,7 @@ function drawDay(box){
  }
  const resume=Object.values(cur.sets).some(v=>v)||cur.warm;
  box.append(btn(resume?L("▶ Продолжить тренировку","▶ Resume the workout"):L("▶ Начать тренировку","▶ Start workout"),startPlay,"go"));
+ if(!resume&&s.level===3&&s.age==="adult"&&t!=="light")box.append(pickCard(cur));
  if(t!=="light"){
   const est=estMin(list),total=est-2+stretchMin(list);
   const c=card(el("h3",L(`Сегодня примерно ${total} мин`,`About ${total} min today`)),el("p",L(`Упражнений: ${list.length}. Внутри разминка и растяжка ${stretchMin(list)} мин.`,`Exercises: ${list.length}. Includes warm-up and ${stretchMin(list)} min of stretching.`),"mute"));
@@ -1090,6 +1114,10 @@ function backupCard(){
  });
  return card(el("h2",L("Копия прогресса","Progress backup")),el("p",apiOn()?L("Запасной способ без сервера: сохрани код копии у себя.","A fallback without the server: keep a backup code yourself."):L("Прогресс хранится только на этом телефоне. Сохрани код копии, чтобы не потерять его при смене телефона или очистке данных.","Progress is stored on this phone only. Keep a backup code in case you change phones or clear data."),"mute"),mk,ta,rs,msg);
 }
+// вопрос владельцу: открывает чат с ботом, там ответ придёт в тот же чат
+function supportCard(){
+ return card(el("h3",L("Вопрос или проблема?","A question or a problem?")),el("p",L("Напиши в чат бота: ответ придёт туда же. Подходит и для вопросов по оплате.","Write in the bot chat: the answer comes there. Also good for payment questions."),"mute"),btn(L("Задать вопрос","Ask a question"),()=>{const u="https://t.me/trenirovki30_bot?start=ask";try{TGW().openTelegramLink(u)}catch(e){window.open(u,"_blank")}}));
+}
 function drawStats(box){
  {const cc=cycleCard();if(cc)box.append(cc)}
  const hs=Object.values(s.hist),sum=k=>hs.reduce((a,h)=>a+(h[k]||0),0),n=Object.keys(s.done).length;
@@ -1111,6 +1139,7 @@ function drawStats(box){
  box.append(card(el("h2",apiOn()?L("Или в календарь","Or use a calendar"):L("Напоминания","Reminders")),el("p",L("Выбери время, сохрани событие и включи уведомление.","Pick a time, save the event and turn on notifications."),"mute"),...(apiOn()?[]:[el("p",L("Скоро: напоминания прямо в Telegram.","Soon: reminders right in Telegram."),"tip")]),time,a));
  if(apiOn())box.append(cloudCard());
  box.append(backupCard());
+ box.append(supportCard());
  box.append(btn(armed?L("Нажми ещё раз: прогресс сотрётся","Tap again to erase progress"):L("Начать заново","Start over"),()=>{if(!armed){armed=true;render();return}armed=false;setSync({});s=null;playDay=null;turns.length=0;restEnd=0;stopWork();$("rest").hidden=true;try{localStorage.removeItem("fit30")}catch(e){}render()}));
 }
 // вкладка «Еда» только для взрослых и только если человек её включил; у тех, кто уже вёл дневник, она остаётся
