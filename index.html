@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=59;
+const BUILD=60;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -183,7 +183,7 @@ function syncEv(){
  const got=getJson("fit30ev");
  [["plan",true],["w1",Object.keys(s.done).length>0],["w30",cycleOver()]].forEach(([e,ok])=>{
   if(!ok||got[e]||evBusy.has(e))return;evBusy.add(e);
-  api("/api/ev",{e}).then(()=>setPrefJson("fit30ev",{...getJson("fit30ev"),[e]:1})).catch(()=>{}).finally(()=>evBusy.delete(e));
+  api("/api/ev",{e}).then(()=>{setPrefJson("fit30ev",{...getJson("fit30ev"),[e]:1});if(e==="w1")loadMe()}).catch(()=>{}).finally(()=>evBusy.delete(e));
  });
 }
 // 30 дней закончились: последняя тренировка сделана или срок вышел
@@ -282,7 +282,7 @@ const PAYWALL=false;
 const devOn=()=>{try{return localStorage.getItem("fit30dev")==="1"}catch(e){return false}};
 // статус пункта: 1 есть, 0 скоро, null без отметки
 const PLANS=[
- {id:"free",name:["Бесплатно","Free"],items:[["Первые 30 дней со всеми функциями","First 30 days with all features",1],["Напоминание в Telegram раз в день","One Telegram reminder a day","api"],["Помощник с нейросетью: 7 вопросов в день (без тарифа после 3 дней в приложении)","AI helper: 7 questions a day (without a plan after 3 days in the app)","api"]]},
+ {id:"free",name:["Бесплатно","Free"],items:[["Первые 30 дней со всеми функциями","First 30 days with all features",1],["Напоминание в Telegram раз в день","One Telegram reminder a day","api"],["Помощник с нейросетью: 5 вопросов в день (без тарифа после первой тренировки)","AI helper: 5 questions a day (without a plan, after your first workout)","api"]]},
  {id:"light",name:["Light","Light"],items:[["Следующие 30 дней, история и очки","Next 30 days, history and points",1]]},
  {id:"smart",name:["Smart","Smart"],items:[["Всё из Light","Everything in Light",null],["Умные напоминания: учёт пропусков, личный текст","Smart reminders: missed days, personal text","api"],["Расширенный помощник: итоги недели, что сегодня, сон, мотивация","Extended helper: weekly summary, today's plan, sleep, motivation",1]]},
  {id:"pro",name:["Pro","Pro"],items:[["Всё из Smart","Everything in Smart",null],["Помощник с нейросетью: 30 вопросов в день","AI helper: 30 questions a day","api"],["Разбор недели","Weekly review",1],["Планы под цель: 4 недели с разной нагрузкой","Goal-based plans: 4 weeks with varied load",1]]}
@@ -1462,7 +1462,7 @@ function presetFits(q){
 }
 // нейросеть без тарифа открывается после 3 разных дней в приложении (считает сервер)
 const aiWait=()=>apiOn()&&srv&&srv.aiWait>0?srv.aiWait:0;
-const aiWaitText=n=>L(`Нейросеть откроется через ${n} ${n===1?"день":"дня"} в приложении (не обязательно подряд) или сразу с любым тарифом.`,`The AI unlocks after ${n} more ${n===1?"day":"days"} in the app (not necessarily in a row), or right away with any plan.`);
+const aiWaitText=()=>L("Нейросеть откроется после первой тренировки в приложении или сразу с любым тарифом.","The AI unlocks after your first workout in the app, or right away with any plan.");
 function useServerAi(q){return apiOn()&&!!s&&!presetFits(q)&&!aiWait()}
 async function serverAi(){
  const t=plan()[sel],list=t==="rest"?[]:todayList(t),n=findEx(turns[turns.length-1].content);
