@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=62;
+const BUILD=63;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -196,7 +196,7 @@ function cycleOver(){const lastDay=plan().reduce((a,x,i)=>x!=="rest"?i:a,0);retu
 // новый месяц с теми же настройками: очки, веса и подстройка нагрузки сохраняются
 function nextCycle(){
  if(lockedOut()){openSubs();return}
- s={...s,xpBase:xpTotal(),start:today(),hist:{},done:{},sets:{},added:{},redo:{},pick:{}};delete s.cur;sel=0;summary=null;playDay=null;listOpen=false;restEnd=0;stopWork();save();render();scrollTo(0,0);
+ s={...s,xpBase:xpTotal(),start:today(),hist:{},done:{},sets:{},added:{},swap:{},redo:{},pick:{}};delete s.cur;sel=0;summary=null;playDay=null;listOpen=false;restEnd=0;stopWork();save();render();scrollTo(0,0);
 }
 function cycleCard(){
  if(!s||!cycleOver())return null;
@@ -481,6 +481,40 @@ function addExercise(n){
  s.added=s.added||{};(s.added[sel]=s.added[sel]||[]).push(n);save();render();return true;
 }
 function removeExercise(n){s.added[sel]=s.added[sel].filter(x=>x!==n);if(s.cur){delete s.cur.sets[n];delete s.cur.kg[n]}save();render()}
+// ---------- замена упражнения на лету ----------
+// s.swap[день][исходное] = аналог. Менять можно, пока по упражнению нет подходов и день не выполнен; свои добавленные упражнения убираются кнопкой «Убрать»
+const swapOrig=n=>{const w=(s.swap||{})[sel]||{};return Object.keys(w).find(k=>w[k]===n)||n};
+function swapPool(o){
+ const cat=catalog(),have=Object.values(cat).flat(),{E,X}=pools();
+ const legs=[...new Set([...E.legs[1],...X.legs,...E.legs[0]])];
+ const groups=[...Object.values(FOCUS_EX).map(a=>a.filter(n=>have.includes(n))),legs.filter(n=>have.includes(n))];
+ let out=[...new Set(groups.filter(a=>a.includes(o)).flat())];
+ if(out.length<3){const wide=Object.values(cat).find(a=>a.includes(o));if(wide)out=[...new Set([...out,...wide])]}
+ return out;
+}
+function swapOptions(n){
+ const o=swapOrig(n),names=todayList(plan()[sel]).map(x=>x[0]);
+ return swapPool(o).filter(x=>x!==o&&x!==n&&!names.includes(x)&&TECH[x]&&EN[x]&&safeName(x)===x).slice(0,8);
+}
+function canSwap(n,t,cur){
+ return t!=="light"&&!s.done[sel]&&!(cur&&(cur.sets[n]||0)>0)&&!((s.added||{})[sel]||[]).includes(n)&&(swapOrig(n)!==n||swapOptions(n).length>0);
+}
+function doSwap(n,x){
+ const o=swapOrig(n);s.swap=s.swap||{};const m=s.swap[sel]=s.swap[sel]||{};
+ if(x===o)delete m[o];else m[o]=x;
+ if(!Object.keys(m).length)delete s.swap[sel];
+ if(s.cur){delete s.cur.sets[n];delete s.cur.kg[n]}
+ save();render();
+}
+function openSwap(n){
+ const box=$("sheet"),close=()=>{box.hidden=true},o=swapOrig(n),opts=swapOptions(n);box.textContent="";
+ const title=el("h2",L("Заменить упражнение","Replace exercise"));title.id="sheettitle";
+ box.append(title,btn(L("Закрыть","Close"),close),el("p",L(`Вместо «${exName(n)}» можно сделать другое на те же мышцы. Подходы остаются прежними, повторы подберутся сами.`,`Instead of "${exName(n)}" you can do another one for the same muscles. The number of sets stays, reps are set for you.`),"mute"));
+ if(opts.length){const chips=el("div",null,"chips");opts.forEach(x=>chips.append(btn(exName(x),()=>{doSwap(n,x);close()})));box.append(card(el("h3",L("Выбери замену","Pick a replacement")),chips))}
+ else box.append(el("p",L("Подходящих замен сегодня нет.","No suitable replacements today."),"mute"));
+ if(o!==n)box.append(btn(L("Вернуть исходное: ","Back to the original: ")+exName(o),()=>{doSwap(n,o);close()}));
+ box.hidden=false;box.scrollTop=0;box.querySelector("button").focus();
+}
 // проще: упражнение, с которого можно начать, если трудно
 const EASIER={"Отжимания":"Отжимания с колен","Отжимания с колен":"Отжимания от стены","Отжимания уголком":"Отжимания с колен","Узкие отжимания":"Отжимания с колен","Отжимания на брусьях":"Упор на брусьях","Подтягивания":"Австралийские подтягивания","Подтягивания обратным хватом":"Австралийские подтягивания","Болгарские выпады":"Выпады назад","Мостик на одной ноге":"Ягодичный мостик","Супермен с паузой":"Супермен","Приседания с паузой":"Приседания"};
 function openLibrary(){
@@ -538,7 +572,10 @@ const weighted=n=>(s.place==="gym"&&!STRETCH.some(x=>x[0]===n)&&!/Подтяги
 function todayList(t){
  if(s.sets[sel])return s.sets[sel];
  const base=exercises(t,sel),extra=t==="light"?[]:((s.added||{})[sel]||[]).filter(n=>safeName(n)===n&&!base.some(x=>x[0]===n)).map(n=>[n,dose1(n,sel)]);
- return base.concat(extra).map(([n,d])=>[n,t!=="light"&&s.my&&(!comeback()||(s.myAt||{})[n]===today())&&s.my[n]||d]);
+ const all=base.concat(extra),names=all.map(x=>x[0]),sw=t==="light"?{}:((s.swap||{})[sel]||{});
+ // замена «на лету»: вместо исходного упражнения дня стоит аналог на те же мышцы, число подходов прежнее, повторы или секунды по новому упражнению
+ const swapped=([n,d])=>{const m=sw[n];if(!m||m===n||names.includes(m)||!TECH[m]||safeName(m)!==m)return [n,d];return [m,dose1(m,sel).replace(/^\d+/,String(parse(d).sets))]};
+ return all.map(swapped).filter(([n],i,r)=>r.findIndex(x=>x[0]===n)===i).map(([n,d])=>[n,t!=="light"&&s.my&&(!comeback()||(s.myAt||{})[n]===today())&&s.my[n]||d]);
 }
 const parse=d=>{const m=d.match(/^(\d+) × (\d+)( сек)?/);return m?{sets:+m[1],reps:m[3]?0:+m[2]}:{sets:1,reps:0}};
 const dayName=t=>t.startsWith("m:")?L("Свой выбор: ","Your pick: ")+t.slice(2).split(",").map(g=>focusName(g).toLowerCase()).join(", "):t.startsWith("f-")?L("Акцент: ","Focus: ")+focusName(t.slice(2)).toLowerCase():({legs:L("Ноги","Legs"),push:L("Грудь, плечи, трицепс","Chest, shoulders, triceps"),pull:L("Спина и бицепс","Back and biceps"),full:L("Всё тело","Full body"),light:L("Лёгкий день","Light day"),rest:L("Отдых","Rest")})[t];
@@ -875,6 +912,7 @@ function exCard(j,t,list,cur){
    c.append(el("p",!last?L("Вес укажи через «+». Начни с лёгкого.","Add the weight with +. Start light."):L(`Прошлый раз ${last.kg} кг. `,`Last time ${last.kg} kg. `)+(last.feel>0?(s.age==="teen"?L("Было легко: прибавку обсуди с тренером.","It was easy: ask a coach before adding weight."):L("Было легко: попробуй чуть больше.","It was easy: try a bit more.")):last.feel<0?L("Было тяжело: возьми меньше.","It was hard: go lighter."):L("Оставь тот же.","Keep the same.")),"mute"));
   }
   c.append(technique(n),helper(n));
+  if(canSwap(n,t,cur)){const o=swapOrig(n);if(o!==n)c.append(el("p",L(`Заменено: вместо «${exName(o)}»`,`Replaced: instead of "${exName(o)}"`),"tip"));c.append(btn(L("Заменить упражнение","Replace exercise"),()=>openSwap(n),"quiet"))}
   if(t!=="light"&&(cur.sets[n]||0)<parse(d).sets&&((s.added||{})[sel]||[]).includes(n))c.append(btn(L("Убрать из тренировки","Remove from workout"),()=>removeExercise(n)));
  // все подходы сделаны: упражнение закрыто, исправить можно только отменой последнего
  const total=parse(d).sets;
