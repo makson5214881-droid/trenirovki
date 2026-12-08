@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=64;
+const BUILD=65;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -175,9 +175,9 @@ const trialOn=()=>(srvInfo().trialUntil||0)*1000>Date.now();
 // бесплатные 30 дней закончились и подписки нет
 const lockedOut=()=>paywallOn()&&!trialOn()&&!((s&&s.sub)||getSub());
 // умным напоминаниям нужны дата последней тренировки и серия
-const myStat=()=>s?{last:s.last||"",streak:streak(),mn:s.lastMin||0}:null;
+const myStat=()=>s?{last:s.last||"",streak:streak(),mn:s.lastMin||0,at:s.lastAt||0}:null;
 async function sendStat(){
- if(!apiOn()||!s||!(srv&&(srv.remind&&srv.remind.on||srv.invited&&!srv.invited.done)))return;
+ if(!apiOn()||!s||!(srv&&(srv.remind&&srv.remind.on||srv.invited&&!srv.invited.done||srv.paid&&srv.paid!=="free")))return;
  const st=myStat(),key=JSON.stringify(st);if(getJson("fit30stat").key===key)return;
  try{await api("/api/stat",{stat:st});setPrefJson("fit30stat",{key})}catch(e){}
 }
@@ -705,7 +705,7 @@ function finish(type,list,feel){
  // калории только для взрослых: MET × вес тела × часы
  if(s.age==="adult"&&s.body>=30&&s.body<=300)h.kcal=Math.round((type==="light"?3:5)*s.body*min/60);
  stopWork();playDay=null;buzz("ok");s.done[sel]=1;s.sets[sel]=list;s.hist[sel]=h;delete s.cur;
- s.last=today();s.lastMin=min;
+ s.last=today();s.lastMin=min;s.lastAt=Date.now();
  if(type!=="light"&&!redo){
   s.adj=Math.max(-3,Math.min(4,s.adj+feel));
   s.easy=feel>0?(s.easy||0)+1:0;
@@ -1103,6 +1103,7 @@ function openSubs(){
   box.append(c);
  });
  if(rc)box.append(rc);
+ box.append(el("p",L("Подписка продлевается сама каждые 30 дней, отменить можно в настройках Telegram. Звёзды можно вернуть, пока с оплаты прошло меньше 10 дней и сделано меньше 3 тренировок (права по закону сохраняются). Если 10 дней не заходить, продление отключится само.","The subscription renews every 30 days; cancel it in Telegram settings. Stars can be refunded within 10 days of payment if fewer than 3 workouts are done (your legal rights still apply). After 10 days without a visit, renewal is turned off automatically."),"mute"));
  const sm=el("p",null,"mute");sm.id="subsmsg";sm.setAttribute("role","status");box.append(sm);
  box.hidden=false;box.scrollTop=0;box.querySelector("button").focus();
 }
