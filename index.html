@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="https://telegram.org/js/telegram-web-app.js"></script></head><body>
+<!doctype html><html><head><meta charset=utf8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://telegram.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https: data:; connect-src https://trenirovki30.makson5214881.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name=referrer content=no-referrer><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="https://telegram.org/js/telegram-web-app.js"></script></head><body>
 <title>Тренировки на 30 дней</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Unbounded:wght@600;800&display=swap">
 <style>
@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=63;
+const BUILD=64;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -226,7 +226,10 @@ async function upload(now,force){
  uploading=true;
  try{
   const r=await fetch(API_URL+"/api/backup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:TGW().initData,action:"save",data,base:c.ver||0,force:!!force})});
-  if(r.status===409){setSync({...c,conflict:true});if(tab==="stats")render();return false}
+  if(r.status===409){
+   // копию удалили (командой /delete или с другого телефона): выключаем, а не заливаем обратно
+   if((await r.json().catch(()=>({}))).error==="gone"){setSync({});if(srv)srv.backup=null}else setSync({...c,conflict:true});
+   if(tab==="stats")render();return false}
   if(!r.ok)return false;
   setSync({on:true,ver:(await r.json()).ver,data,at:Date.now()});return true;
  }catch(e){return false}finally{uploading=false}
@@ -1163,7 +1166,7 @@ function backupCard(){
   try{
    const o=JSON.parse(decodeURIComponent(escape(atob(ta.value.trim()))));
    if(!o||o.v!==3||typeof o.start!=="string"||!o.done||!o.hist||!["home","gym","bar"].includes(o.place)||!Array.isArray(o.wd))throw 0;
-   o.sub=getSub();delete o.cur;s=o;save();tab="day";playDay=null;stopWork();restEnd=0;render();scrollTo(0,0);
+   o.sub=getSub();delete o.cur;o.xpBase=Math.max(0,Math.min(1e6,Number(o.xpBase)||0));s=o;save();tab="day";playDay=null;stopWork();restEnd=0;render();scrollTo(0,0);
   }catch(e){msg.textContent=L("Этот код не подходит.","This code doesn't work.")}
  });
  return card(el("h2",L("Копия прогресса","Progress backup")),el("p",apiOn()?L("Запасной способ без сервера: сохрани код копии у себя.","A fallback without the server: keep a backup code yourself."):L("Прогресс хранится только на этом телефоне. Сохрани код копии, чтобы не потерять его при смене телефона или очистке данных.","Progress is stored on this phone only. Keep a backup code in case you change phones or clear data."),"mute"),mk,ta,rs,msg);
