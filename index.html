@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=65;
+const BUILD=66;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -1103,7 +1103,7 @@ function openSubs(){
   box.append(c);
  });
  if(rc)box.append(rc);
- box.append(el("p",L("Подписка продлевается сама каждые 30 дней, отменить можно в настройках Telegram. Звёзды можно вернуть, пока с оплаты прошло меньше 10 дней и сделано меньше 3 тренировок (права по закону сохраняются). Если 10 дней не заходить, продление отключится само.","The subscription renews every 30 days; cancel it in Telegram settings. Stars can be refunded within 10 days of payment if fewer than 3 workouts are done (your legal rights still apply). After 10 days without a visit, renewal is turned off automatically."),"mute"));
+ box.append(el("p",L("Подписка продлевается сама каждые 30 дней, отменить можно в настройках Telegram. Звёзды можно вернуть, пока с оплаты прошло меньше 14 дней и сделано меньше 3 тренировок (права по закону сохраняются). Если 10 дней не заходить, продление отключится само.","The subscription renews every 30 days; cancel it in Telegram settings. Stars can be refunded within 14 days of payment if fewer than 3 workouts are done (your legal rights still apply). After 10 days without a visit, renewal is turned off automatically."),"mute"));
  const sm=el("p",null,"mute");sm.id="subsmsg";sm.setAttribute("role","status");box.append(sm);
  box.hidden=false;box.scrollTop=0;box.querySelector("button").focus();
 }
