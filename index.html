@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=67;
+const BUILD=68;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -192,8 +192,8 @@ function syncEv(){
  });
 }
 // 30 дней закончились: последняя тренировка сделана или срок вышел
-// настоящая тренировка: не меньше 10 минут и хотя бы 5 отмеченных подходов (одно нажатие и таймер на час не считаются)
-const realWorkout=()=>Object.values(s.hist||{}).some(h=>h&&h.type!=="light"&&h.min>=10&&h.sets>=5);
+// настоящая тренировка: не меньше 30 минут от первого подхода до последнего и хотя бы 5 отмеченных подходов (быстрые нажатия и таймер на час не считаются)
+const realWorkout=()=>Object.values(s.hist||{}).some(h=>h&&h.type!=="light"&&h.min>=30&&h.sets>=5);
 function cycleOver(){const lastDay=plan().reduce((a,x,i)=>x!=="rest"?i:a,0);return !!s.done[lastDay]||today()>dayDate(29).toLocaleDateString("sv")}
 // новый месяц с теми же настройками: очки, веса и подстройка нагрузки сохраняются
 function nextCycle(){
@@ -1514,7 +1514,7 @@ function presetFits(q){
 }
 // нейросеть без тарифа открывается после 3 разных дней в приложении (считает сервер)
 const aiWait=()=>apiOn()&&srv&&srv.aiWait>0?srv.aiWait:0;
-const aiWaitText=()=>L("Нейросеть откроется после первой тренировки в приложении или сразу с любым тарифом.","The AI unlocks after your first workout in the app, or right away with any plan.");
+const aiWaitText=()=>L("Нейросеть откроется после первой настоящей тренировки (от 30 минут) или сразу с любым тарифом.","The AI unlocks after your first real workout (30+ minutes), or right away with any plan.");
 function useServerAi(q){return apiOn()&&!!s&&!presetFits(q)&&!aiWait()}
 async function serverAi(){
  const t=plan()[sel],list=t==="rest"?[]:todayList(t),n=findEx(turns[turns.length-1].content);
