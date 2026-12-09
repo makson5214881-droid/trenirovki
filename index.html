@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=66;
+const BUILD=67;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -186,12 +186,14 @@ const evBusy=new Set();
 function syncEv(){
  if(!apiOn()||!s)return;
  const got=getJson("fit30ev");
- [["plan",true],["w1",Object.keys(s.done).length>0],["w30",cycleOver()]].forEach(([e,ok])=>{
+ [["plan",true],["w1",realWorkout()],["w30",cycleOver()]].forEach(([e,ok])=>{
   if(!ok||got[e]||evBusy.has(e))return;evBusy.add(e);
   api("/api/ev",{e}).then(()=>{setPrefJson("fit30ev",{...getJson("fit30ev"),[e]:1});if(e==="w1")loadMe()}).catch(()=>{}).finally(()=>evBusy.delete(e));
  });
 }
 // 30 дней закончились: последняя тренировка сделана или срок вышел
+// настоящая тренировка: не меньше 10 минут и хотя бы 5 отмеченных подходов (одно нажатие и таймер на час не считаются)
+const realWorkout=()=>Object.values(s.hist||{}).some(h=>h&&h.type!=="light"&&h.min>=10&&h.sets>=5);
 function cycleOver(){const lastDay=plan().reduce((a,x,i)=>x!=="rest"?i:a,0);return !!s.done[lastDay]||today()>dayDate(29).toLocaleDateString("sv")}
 // новый месяц с теми же настройками: очки, веса и подстройка нагрузки сохраняются
 function nextCycle(){
