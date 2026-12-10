@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=70;
+const BUILD=71;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -230,8 +230,13 @@ async function autoSync(){
  if(!s){if(c.skip)return false}
  else{
   if(!(c.on&&b.ver>(c.ver||0)))return false;
-  // менялось и здесь, и на другом устройстве: ничего не стираем, спрашиваем человека
-  if(bare(snapshot())!==bare(c.data)){if(!c.conflict){setSync({...c,conflict:true});render()}return false}
+  if(bare(snapshot())!==bare(c.data)){
+   // возможно, на сервере наша же отправка, на которую не дошёл ответ: тогда это не другое устройство
+   let r,x;syncing=true;
+   try{r=await api("/api/backup",{action:"load"});x=bare(r.data)}catch(e){return false}finally{syncing=false}
+   if(x&&(x===bare(c.sent)||x===bare(snapshot()))){setSync({on:true,ver:r.ver,data:r.data,at:Date.now()});srv.backup={ver:r.ver};if(c.conflict)render();return false}
+   // менялось и здесь, и на другом устройстве: ничего не стираем, спрашиваем человека
+   if(!c.conflict){setSync({...c,conflict:true});render()}return false}
  }
  syncing=true;
  try{await restore();return true}catch(e){return false}finally{syncing=false}
@@ -256,6 +261,8 @@ async function upload(now,force){
  if(!force&&data===c.data)return true;
  if(!now&&!force&&Date.now()-(c.at||0)<6e5)return true;
  uploading=true;
+ // что отправляем, помним заранее: если приложение закроют, ответ сервера может не дойти
+ setSync({...c,sent:data});
  try{
   const r=await fetch(API_URL+"/api/backup",{method:"POST",keepalive:data.length<20000,headers:{"content-type":"application/json"},body:JSON.stringify({initData:TGW().initData,action:"save",data,base:c.ver||0,force:!!force})});
   if(r.status===409){
