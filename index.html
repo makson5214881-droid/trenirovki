@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=69;
+const BUILD=70;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -155,14 +155,14 @@ const STARS={light:99,smart:199,pro:349};
 async function loadMe(){
  if(!apiOn())return;
  try{
-  const me=await api("/api/me"),was=s&&s.sub,had=!!(srv&&srv.backup);srv=me;
+  const me=await api("/api/me"),was=s&&s.sub,had=!!(srv&&srv.backup),fresh=!srv;srv=me;
   const sub=me.sub&&me.sub!=="free"?me.sub:undefined;
   // тариф запоминаем и до анкеты
   try{if(sub)localStorage.setItem("fit30sub",sub);else localStorage.removeItem("fit30sub")}catch(e){}
   const before=JSON.stringify(srvInfo());
   setPrefJson("fit30srv",{paywall:!!me.paywall,trialUntil:me.trialUntil||0});
-  if(s){s.sub=sub;save();if(was!==sub||before!==JSON.stringify(srvInfo()))render();else if(tab==="stats"&&!setup)render();sendStat();syncEv();upload()}
-  else{drawProfile();if(me.backup&&!had)render()}
+  if(s){s.sub=sub;save();if(was!==sub||before!==JSON.stringify(srvInfo()))render();else if(tab==="stats"&&!setup)render();if(!(await autoSync())){if(fresh&&tab==="day"&&!busyNow())render();sendStat();syncEv();upload()}}
+  else{drawProfile();if(!(await autoSync())&&me.backup&&!had)render()}
  }catch(e){}
 }
 const SERVER_REM={days:null,time:"18:00"};
@@ -219,7 +219,37 @@ function cycleCard(){
 const sync=()=>getJson("fit30sync");
 const setSync=v=>setPrefJson("fit30sync",v);
 const snapshot=()=>JSON.stringify({...s,sub:undefined,cur:undefined});
-let uploading=false;
+let uploading=false,syncing=false;
+// номер версии приложения не считается изменением прогресса
+const bare=x=>{try{const d=JSON.parse(x);delete d.build;return JSON.stringify(d)}catch(e){return ""}};
+const busyNow=()=>setup||!!work||playDay!==null||!!(s&&s.cur&&(s.cur.warm||Object.values(s.cur.sets||{}).some(v=>v)));
+// копия включена: берём более свежую с сервера сами, если на этом устройстве после прошлой отправки ничего не менялось
+async function autoSync(){
+ const b=srv&&srv.backup,c=sync();
+ if(!b||syncing||busyNow())return false;
+ if(!s){if(c.skip)return false}
+ else{
+  if(!(c.on&&b.ver>(c.ver||0)))return false;
+  // менялось и здесь, и на другом устройстве: ничего не стираем, спрашиваем человека
+  if(bare(snapshot())!==bare(c.data)){if(!c.conflict){setSync({...c,conflict:true});render()}return false}
+ }
+ syncing=true;
+ try{await restore();return true}catch(e){return false}finally{syncing=false}
+}
+// карточка на «Сегодня»: предложить один прогресс на всех устройствах или выбрать, какой оставить
+function syncCard(){
+ if(!apiOn()||!srv||!s||s.tour)return null;
+ const c=sync(),msg=el("p",null,"mute");msg.setAttribute("role","status");
+ const fail=()=>{msg.textContent=L("Не получилось. Попробуй позже.","That didn't work. Try again later.")};
+ if(c.conflict||(!c.on&&srv.backup))return card(el("h2",L("Прогресс на устройствах разный","Your devices differ")),
+  el("p",L("На сервере лежит прогресс с другого устройства. Какой оставить? Второй сотрётся.","The server holds progress from another device. Which one should stay? The other is erased.")),
+  restoreButton(msg),btn(L("Оставить с этого устройства","Keep this device's progress"),async()=>{setSync({on:true,ver:0});if(await upload(true,true))render();else{setSync(c);fail()}}),msg);
+ if(c.on||getJson("fit30syncask").no)return null;
+ return card(el("h2",L("Один прогресс на всех устройствах","One progress on all devices")),
+  el("p",L("Телефон и компьютер будут показывать одно и то же. Для этого тренировки, возраст, рост, вес и дневник сохранятся на сервере. Удалить можно в любой момент на вкладке «Прогресс».","Your phone and computer will show the same thing. Workouts, age, height, weight and diary are stored on the server. You can delete them any time in the Progress tab.")),
+  btn(L("Включить","Turn on"),async()=>{setSync({on:true,ver:0});msg.textContent=L("Сохраняю…","Saving…");if(await upload(true))render();else if(!sync().conflict){setSync({});fail()}else render()},"go"),
+  btn(L("Не сейчас","Not now"),()=>{setPrefJson("fit30syncask",{no:1});render()}),msg);
+}
 async function upload(now,force){
  const c=sync();if(!apiOn()||!s||!c.on||uploading||(c.conflict&&!force))return false;
  const data=snapshot();
@@ -227,13 +257,13 @@ async function upload(now,force){
  if(!now&&!force&&Date.now()-(c.at||0)<6e5)return true;
  uploading=true;
  try{
-  const r=await fetch(API_URL+"/api/backup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:TGW().initData,action:"save",data,base:c.ver||0,force:!!force})});
+  const r=await fetch(API_URL+"/api/backup",{method:"POST",keepalive:data.length<20000,headers:{"content-type":"application/json"},body:JSON.stringify({initData:TGW().initData,action:"save",data,base:c.ver||0,force:!!force})});
   if(r.status===409){
    // копию удалили (командой /delete или с другого телефона): выключаем, а не заливаем обратно
    if((await r.json().catch(()=>({}))).error==="gone"){setSync({});if(srv)srv.backup=null}else setSync({...c,conflict:true});
    if(tab==="stats")render();return false}
   if(!r.ok)return false;
-  setSync({on:true,ver:(await r.json()).ver,data,at:Date.now()});return true;
+  const ver=(await r.json()).ver;setSync({on:true,ver,data,at:Date.now()});if(srv)srv.backup={ver};return true;
  }catch(e){return false}finally{uploading=false}
 }
 async function restore(){
@@ -826,6 +856,7 @@ function pickCard(cur){
 function drawDay(box){
  if(!s.sex)box.append(sexCard());
  if(s.tour)box.append(tourCard());
+ const sc=syncCard();if(sc)box.append(sc);
  const P=plan(),t=P[sel],total=P.filter(x=>x!=="rest").length,done=Object.keys(s.done).length;
  const hero=card(el("p",L(`День ${sel+1} из 30`,`Day ${sel+1} of 30`)+" · "+wdNames()[weekday(dayDate(sel))]+", "+dateText(dayDate(sel))),el("div",dayName(s.done[sel]&&s.hist[sel]&&s.hist[sel].type||t),"big"),add(el("div",null,"bar"),Object.assign(el("i"),{style:`width:${done/total*100}%`})),
   el("p",L(`Тренировок: ${done} из ${total} · подряд: ${streak()}`,`Workouts: ${done} of ${total} · streak: ${streak()}`)));
@@ -1205,7 +1236,7 @@ function drawStats(box){
  if(apiOn())box.append(cloudCard());
  box.append(backupCard());
  box.append(supportCard());
- box.append(btn(armed?L("Нажми ещё раз: прогресс сотрётся","Tap again to erase progress"):L("Начать заново","Start over"),()=>{if(!armed){armed=true;render();return}armed=false;setSync({});s=null;playDay=null;turns.length=0;restEnd=0;stopWork();$("rest").hidden=true;try{localStorage.removeItem("fit30")}catch(e){}render()}));
+ box.append(btn(armed?L("Нажми ещё раз: прогресс сотрётся","Tap again to erase progress"):L("Начать заново","Start over"),()=>{if(!armed){armed=true;render();return}armed=false;setSync({skip:true});s=null;playDay=null;turns.length=0;restEnd=0;stopWork();$("rest").hidden=true;try{localStorage.removeItem("fit30")}catch(e){}render()}));
 }
 // вкладка «Еда» только для взрослых и только если человек её включил; у тех, кто уже вёл дневник, она остаётся
 const dietOn=()=>!!s&&s.age==="adult"&&(s.diet===undefined?Object.keys(s.food||{}).length>0:!!s.diet);
@@ -1620,7 +1651,7 @@ function gate(){
 if(outsideTg())gate();
 else{
  fillForm();
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadMe();else upload()});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadMe();else upload(true)});
  if(s){settleStale();sel=Math.max(0,Math.min(29,Math.round((new Date(today())-new Date(s.start))/864e5)))}
  render();
  {const g=getJson("fit30greet");if(g.d!==today()){greet();setPrefJson("fit30greet",{d:today()})}}
