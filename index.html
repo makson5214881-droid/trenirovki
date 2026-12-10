@@ -135,7 +135,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=68;
+const BUILD=69;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -293,7 +293,7 @@ const devOn=()=>{try{return localStorage.getItem("fit30dev")==="1"}catch(e){retu
 // статус пункта: 1 есть, 0 скоро, null без отметки
 const PLANS=[
  {id:"free",name:["Бесплатно","Free"],items:[["Первые 30 дней со всеми функциями","First 30 days with all features",1],["Напоминание в Telegram раз в день","One Telegram reminder a day","api"],["Помощник с нейросетью: 5 вопросов в день (без тарифа после первой тренировки)","AI helper: 5 questions a day (without a plan, after your first workout)","api"]]},
- {id:"light",name:["Light","Light"],items:[["Следующие 30 дней, история и очки","Next 30 days, history and points",1]]},
+ {id:"light",name:["Light","Light"],items:[["Новая программа на 30 дней, когда бесплатные дни закончатся","A new 30-day plan once the free days are over",1]]},
  {id:"smart",name:["Smart","Smart"],items:[["Всё из Light","Everything in Light",null],["Умные напоминания: учёт пропусков, личный текст","Smart reminders: missed days, personal text","api"],["Расширенный помощник: итоги недели, что сегодня, сон, мотивация","Extended helper: weekly summary, today's plan, sleep, motivation",1]]},
  {id:"pro",name:["Pro","Pro"],items:[["Всё из Smart","Everything in Smart",null],["Помощник с нейросетью: 30 вопросов в день","AI helper: 30 questions a day","api"],["Разбор недели","Weekly review",1],["Планы под цель: 4 недели с разной нагрузкой","Goal-based plans: 4 weeks with varied load",1]]}
 ];
@@ -782,6 +782,8 @@ function celebration(h){
  const x=xpTotal(),up=levelOf(x)>levelOf(x-(h.xp||0)),c=el("section",null,"card hero party");
  c.append(el("div","★","cup"),el("h2",up?L(`Новый уровень: ${levelOf(x)}!`,`Level ${levelOf(x)} reached!`):L("Тренировка пройдена!","Workout cleared!")),el("div",`+${h.xp} ★`,"big"),el("p",L("Серия тренировок: ","Workout streak: ")+streak()));
  for(let k=0;k<24;k++){const p=el("i",null,"confetti");p.setAttribute("aria-hidden","true");p.style.cssText=`left:${k*4.1+1}%;background:${["#c9f45c","#5bb8ff","#a691ff","#55d6a8"][k%4]};animation-delay:${(k%7)*.12}s`;c.append(p)}
+ const r=srv&&srv.ref;
+ if(apiOn()&&r&&tgUser()&&r.earned<90)c.append(el("p",L("Позови друга: сделает 3 тренировки, и тебе +7 дней Pro.","Invite a friend: after their 3 workouts you get +7 days of Pro.")),btn(L("Позвать друга","Invite a friend"),shareInvite,"go"));
  return c;
 }
 // отметки на 7, 14 и 21 день программы
@@ -800,7 +802,7 @@ function trialCard(){
  const c=card(el("h2",over?L("Бесплатные 30 дней закончились","Your free 30 days are over"):L("Бесплатные дни скоро закончатся","Your free days are ending soon")),
   el("p",over?L("Вот что у тебя получилось:","Here is what you've done:"):L(`Они действуют до ${dateText(new Date(until))}. Вот что у тебя получилось:`,`They last until ${dateText(new Date(until))}. Here is what you've done:`),"mute"),
   !hs.length?el("p",L("Отмеченных тренировок пока нет.","No completed workouts yet.")):tiles([[Object.keys(s.done).length,L("Тренировки","Workouts")],[sum("sets"),L("Подходы","Sets")],[sum("min")+L(" мин"," min"),L("Время","Time")],[levelOf(xpTotal()),L("Уровень","Level")]]),
-  el("p",L("Light: следующие 30 дней. Smart: ещё умные напоминания и расширенный помощник. Pro: ещё разбор недели, план под цель и 30 вопросов нейросети в день.","Light: the next 30 days. Smart: plus smart reminders and the extended helper. Pro: plus weekly review, goal plan and 30 AI questions a day.")),
+  el("p",L("Light: новая программа на 30 дней. Smart: ещё умные напоминания и расширенный помощник. Pro: ещё разбор недели, план под цель и 30 вопросов нейросети в день.","Light: a new 30-day plan. Smart: plus smart reminders and the extended helper. Pro: plus weekly review, goal plan and 30 AI questions a day.")),
   el("p",L("Прогресс не пропадёт и без подписки.","Your progress stays even without a subscription.")+(s.age==="teen"?L(" Покупку обсуди с родителями."," Talk to your parents before buying."):""),"mute"),
   btn(L("Посмотреть тарифы","See plans"),openSubs,"go"),btn(L("Скрыть на сегодня","Hide for today"),()=>{setPrefJson("fit30trial",{hide:today()});render()}));
  return c;
@@ -1069,15 +1071,17 @@ function avatar(){
 // v46: бонусы за друзей. Тариф без учёта бонусных дней
 const ownPlan=()=>srv&&srv.ref&&srv.ref.until?srv.paid:myPlan().id;
 // «Позвать друга»: появляется, когда сервер уже умеет считать приглашения
+function shareInvite(){
+ const u=tgUser();if(!u)return;
+ const link=`https://t.me/trenirovki30_bot?start=r${u.id}`,text=L("Тренируюсь по плану на 30 дней. Присоединяйся: нажми «Старт», потом «Открыть тренировки». С 14 лет.","I'm following a 30-day workout plan. Join me: tap Start, then Open workouts. Ages 14+.");
+ TGW().openTelegramLink("https://t.me/share/url?url="+encodeURIComponent(link)+"&text="+encodeURIComponent(text));
+}
 function refCard(){
  const u=tgUser(),r=srv&&srv.ref;if(!apiOn()||!r||!u)return null;
  const c=card(el("h2",L("Позвать друга","Invite a friend")),
   el("p",L("Друг сделает 3 тренировки в разные дни (каждая не меньше 10 минут): тебе 7 дней Pro, ему ещё 7 бесплатных дней.","Your friend does 3 workouts on different days (10+ minutes each): you get 7 days of Pro, they get 7 extra free days.")),
   el("p",L("Друг впервые оформит подписку: тебе 30 дней Pro.","Your friend subscribes for the first time: you get 30 days of Pro.")),
-  btn(L("Позвать друга","Invite a friend"),()=>{
-   const link=`https://t.me/trenirovki30_bot?start=r${u.id}`,text=L("Тренируюсь по плану на 30 дней. Присоединяйся: нажми «Старт», потом «Открыть тренировки». С 14 лет.","I'm following a 30-day workout plan. Join me: tap Start, then Open workouts. Ages 14+.");
-   TGW().openTelegramLink("https://t.me/share/url?url="+encodeURIComponent(link)+"&text="+encodeURIComponent(text));
-  },"go"),
+  btn(L("Позвать друга","Invite a friend"),shareInvite,"go"),
   tiles([[r.came,L("Пришли","Joined")],[r.done,L("Сделали 3 тренировки","Did 3 workouts")],[r.paid,L("Оформили подписку","Subscribed")],[r.earned+" / 90",L("Бонусных дней","Bonus days")]]));
  if(r.until)c.append(el("p",L(`Бонусный Pro действует до ${dateText(new Date(r.until*1000))}.`,`Bonus Pro is active until ${dateText(new Date(r.until*1000))}.`),"tip"));
  if(r.bank)c.append(el("p",L(`Ждут своего часа: ${r.bank} дн. Pro. Они включатся, когда понадобятся, и не сгорают.`,`Saved: ${r.bank} days of Pro. They switch on when needed and don't expire.`),"tip"));
@@ -1348,7 +1352,8 @@ function drawForm(box){
   options.forEach(([v,name])=>{const on=multi?form[key].includes(v):form[key]===v,b=btn(name,()=>{form[key]=multi?(on?form[key].filter(x=>x!==v):[...form[key],v]):v;render()});b.setAttribute("aria-pressed",on);chips.append(b)});
   const c=card(el("h3",title),chips);if(key==="sex")c.id="sexcard";return c;
  };
- const hero=card(el("div",L("30 дней, чтобы втянуться","30 days to build the habit"),"big"),el("p",L("Дом, зал или турники. С 14 лет. Это не медицинская рекомендация.","Home, gym or bars. Ages 14+. This is not medical advice.")),el("p",L("• Программа под твоё место и время","• A plan for your place and time")),el("p",L("• Таймеры и техника упражнений внутри","• Timers and exercise technique built in")),el("p",L("• Пропустил день: приложение само облегчит нагрузку","• Missed a day: the app eases the load for you")),!s?el("p",L("Займёт около минуты. Выбери пол и проверь возраст и место: они выбраны заранее, поменяй, если не подходят. Потом поставь галочку внизу. Остальное уже заполнено.","Takes about a minute. Pick your sex and check your age and place: they are pre-selected, change them if they do not fit. Then tick the box at the bottom. The rest is pre-filled.")):el("p"));hero.classList.add("hero");
+ const till=(srvInfo().trialUntil||0)*1000,fresh=!s&&(!till||till-Date.now()>29*864e5);
+ const hero=card(el("div",L("30 дней, чтобы втянуться","30 days to build the habit"),"big"),...(fresh?[el("p",L("Первые 30 дней бесплатно. Платить сейчас не нужно.","The first 30 days are free. Nothing to pay now."))]:[]),el("p",L("Дом, зал или турники. С 14 лет. Это не медицинская рекомендация.","Home, gym or bars. Ages 14+. This is not medical advice.")),el("p",L("• Программа под твоё место и время","• A plan for your place and time")),el("p",L("• Таймеры и техника упражнений внутри","• Timers and exercise technique built in")),el("p",L("• Пропустил день: приложение само облегчит нагрузку","• Missed a day: the app eases the load for you")),!s?el("p",L("Займёт около минуты. Выбери пол и проверь возраст и место: они выбраны заранее, поменяй, если не подходят. Потом поставь галочку внизу. Остальное уже заполнено.","Takes about a minute. Pick your sex and check your age and place: they are pre-selected, change them if they do not fit. Then tick the box at the bottom. The rest is pre-filled.")):el("p"));hero.classList.add("hero");
  if(s)box.append(card(el("h3",updated?L("Приложение обновилось","The app was updated"):L("Начальный экран","Start screen")),el("p",L("Можно продолжить свою программу или составить новую. Новая сотрёт отметки о тренировках, а вес и рабочие веса сохранятся.","Continue your plan or build a new one. A new plan clears completed workouts but keeps body weight and working weights."),"mute"),btn(L("Продолжить программу","Continue my plan"),closeSetup,"go")));
  if(!s&&apiOn()&&srv&&srv.backup){const m=el("p",null,"mute");m.setAttribute("role","status");box.append(card(el("h3",L("Найден сохранённый прогресс","Saved progress found")),el("p",L("Можно вернуть его вместо новой анкеты.","You can restore it instead of filling in the form."),"mute"),restoreButton(m),m))}
  box.append(hero,group(L("Пол","Sex"),"sex",[["f",L("Женский","Female")],["m",L("Мужской","Male")]]),group(L("Возраст","Age"),"group",[["14-15","14–15"],["16-17","16–17"],["18-25","18–25"],["26-35","26–35"],["36-45","36–45"],["46+","46+"]]),
