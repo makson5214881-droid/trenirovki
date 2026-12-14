@@ -139,7 +139,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=72;
+const BUILD=73;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -739,11 +739,13 @@ function nyCard(){
   el("p",done?L("Значок «Не бросил в праздники ❄️» твой. Отличная работа!","The “Kept going through the holidays ❄️” badge is yours. Great job!"):L(`${NY_NEED} тренировок с 14 декабря по 10 января, в разные дни. Награда: значок «Не бросил в праздники».`,`${NY_NEED} workouts from 14 December to 10 January, on different days. Reward: the “Kept going through the holidays” badge.`),done?"tip":"mute"),
   add(el("div",null,"bar gold"),Object.assign(el("i"),{style:`width:${n/NY_NEED*100}%`})),el("p",L(`Сделано: ${n} из ${NY_NEED}`,`Done: ${n} of ${NY_NEED}`)));
  c.id="ny";
- const r=srv&&srv.ref;
- if(done&&apiOn()&&r&&tgUser()&&r.earned<90)c.append(btn(L("Позвать друга","Invite a friend"),shareInvite,"go"));
+ if(done&&canShare())c.append(btn(L("Показать значок другу","Show the badge to a friend"),shareBadge,"go"));
  if(!done)c.append(el("p",L("Пропустил день? Ничего страшного.","Missed a day? No worries."),"mute"));
  return c;
 }
+// сообщение другу о значке; ссылка та же, что в «Позвать друга», поэтому бонусы считаются
+const shareBadge=()=>shareInvite(L(`❄️ Мой значок «Не бросил в праздники»: ${NY_NEED} тренировок в новогодние недели. Попробуй тоже: нажми «Старт», потом «Открыть тренировки». С 14 лет.`,`❄️ I earned the “Kept going through the holidays” badge: ${NY_NEED} workouts over the New Year weeks. Try it too: tap Start, then Open workouts. Ages 14+.`));
+const canShare=()=>apiOn()&&!!tgUser();
 function snow(){
  const on=!!(s&&!setup&&tab==="day"&&playDay===null&&nyKey(today()));
  let box=$("snow");
@@ -1147,9 +1149,9 @@ function avatar(){
 // v46: бонусы за друзей. Тариф без учёта бонусных дней
 const ownPlan=()=>srv&&srv.ref&&srv.ref.until?srv.paid:myPlan().id;
 // «Позвать друга»: появляется, когда сервер уже умеет считать приглашения
-function shareInvite(){
+function shareInvite(own){
  const u=tgUser();if(!u)return;
- const link=`https://t.me/trenirovki30_bot?start=r${u.id}`,text=L("Тренируюсь по плану на 30 дней. Присоединяйся: нажми «Старт», потом «Открыть тренировки». С 14 лет.","I'm following a 30-day workout plan. Join me: tap Start, then Open workouts. Ages 14+.");
+ const link=`https://t.me/trenirovki30_bot?start=r${u.id}`,text=typeof own==="string"?own:L("Тренируюсь по плану на 30 дней. Присоединяйся: нажми «Старт», потом «Открыть тренировки». С 14 лет.","I'm following a 30-day workout plan. Join me: tap Start, then Open workouts. Ages 14+.");
  TGW().openTelegramLink("https://t.me/share/url?url="+encodeURIComponent(link)+"&text="+encodeURIComponent(text));
 }
 function refCard(){
@@ -1270,7 +1272,9 @@ function drawStats(box){
  const total=plan().filter(x=>x!=="rest").length,aw=el("div",null,"tiles");
  [[1,L("Первый шаг","First step")],[3,L("Разогрелся","Warmed up")],[7,L("Привычка","Habit")],[total,L("Весь план","Whole plan")]].forEach(([need,name])=>{const got=n>=need;aw.append(add(el("div",null,got?"tile":"card"),el("b",got?"★":"☆"),el("p",name),el("p",got?L("Получено","Unlocked"):`${n} / ${need}`,"mute")))});
  if((s.nyWon||[]).length)aw.append(add(el("div",null,"tile"),el("b","❄️"),el("p",L("Не бросил в праздники","Kept going through the holidays")),el("p",L("Получено","Unlocked"),"mute")));
- box.append(card(el("h2",L("Достижения","Achievements")),aw));
+ const ac=card(el("h2",L("Достижения","Achievements")),aw);
+ if((s.nyWon||[]).length&&canShare())ac.append(btn(L("Показать значок другу","Show the badge to a friend"),shareBadge));
+ box.append(ac);
  const w=card(el("h2",L("Рабочие веса","Working weights"))),names=Object.keys(s.log);
  if(!names.length)w.append(el("p",L("Впиши вес во время тренировки, и здесь появится история.","Enter a weight during a workout to see history here."),"mute"));
  names.forEach(x=>w.append(el("h3",exName(x)),el("p",s.log[x].map(y=>L(`день ${y.day}: ${y.kg} кг`,`day ${y.day}: ${y.kg} kg`)).join(" → "),"mute")));
