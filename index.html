@@ -98,6 +98,10 @@ button{transition:transform .12s}button:active:not(:disabled){transform:scale(.9
 button{transition:transform .12s,background-color .2s,border-color .2s,opacity .2s}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){#sheet,#chat,#view>*,#rest,#work,.msg{animation:none!important}html{scroll-behavior:auto}}
+#snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+#snow i{position:absolute;top:-20px;font-style:normal;color:#6fa8ff;opacity:.55;animation:snow linear infinite}
+@keyframes snow{to{transform:translate(24px,110vh) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#snow{display:none}}
 label.check{display:flex;gap:10px;align-items:flex-start}label.check input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
 </style>
 <main>
@@ -135,7 +139,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=71;
+const BUILD=72;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -715,6 +719,40 @@ function syncSets(){
 }
 setInterval(tick,250);
 
+// новогодний вызов: 5 тренировок с 14 декабря по 10 января, каждый год сам включается и выключается
+const NY_NEED=5;
+const nyKey=d=>{const y=+d.slice(0,4),m=d.slice(5);return m>="12-14"?y:m<="01-10"?y-1:0};
+// пока вызов не записан, считаем по отмеченным дням плана; в s пишем только после тренировки, чтобы открытие экрана не меняло прогресс
+function nyDays(k){
+ if(s.ny&&s.ny.k===k)return s.ny.d;
+ return [...new Set(Object.keys(s.done).map(i=>dayDate(+i).toLocaleDateString("sv")).filter(x=>nyKey(x)===k&&x<=today()))];
+}
+function nyAdd(start){
+ const d=new Date(start).toLocaleDateString("sv"),k=nyKey(d);if(!k)return;
+ const days=nyDays(k);s.ny={k,d:days.includes(d)?days:[...days,d]};
+ if(s.ny.d.length>=NY_NEED&&!(s.nyWon||[]).includes(k))s.nyWon=[...(s.nyWon||[]),k];
+}
+function nyCard(){
+ const k=nyKey(today());if(!k)return null;
+ const n=Math.min(NY_NEED,nyDays(k).length),done=n>=NY_NEED;
+ const c=card(el("h3",L("❄️ Новогодний вызов","❄️ New Year challenge")),
+  el("p",done?L("Значок «Не бросил в праздники ❄️» твой. Отличная работа!","The “Kept going through the holidays ❄️” badge is yours. Great job!"):L(`${NY_NEED} тренировок с 14 декабря по 10 января, в разные дни. Награда: значок «Не бросил в праздники».`,`${NY_NEED} workouts from 14 December to 10 January, on different days. Reward: the “Kept going through the holidays” badge.`),done?"tip":"mute"),
+  add(el("div",null,"bar gold"),Object.assign(el("i"),{style:`width:${n/NY_NEED*100}%`})),el("p",L(`Сделано: ${n} из ${NY_NEED}`,`Done: ${n} of ${NY_NEED}`)));
+ c.id="ny";
+ const r=srv&&srv.ref;
+ if(done&&apiOn()&&r&&tgUser()&&r.earned<90)c.append(btn(L("Позвать друга","Invite a friend"),shareInvite,"go"));
+ if(!done)c.append(el("p",L("Пропустил день? Ничего страшного.","Missed a day? No worries."),"mute"));
+ return c;
+}
+function snow(){
+ const on=!!(s&&!setup&&tab==="day"&&playDay===null&&nyKey(today()));
+ let box=$("snow");
+ if(!on){if(box)box.remove();return}
+ if(box)return;
+ box=el("div");box.id="snow";box.setAttribute("aria-hidden","true");
+ for(let k=0;k<16;k++){const f=el("i",k%3?"•":"❄");f.style.cssText=`left:${(k*37+5)%98}%;font-size:${10+k%4*3}px;animation-duration:${9+k%5*2}s;animation-delay:-${k*1.3}s`;box.append(f)}
+ document.body.append(box);
+}
 function stretchCard(){
  const c=card(el("h3",L("Растяжка и подвижность · 10 мин","Stretching and mobility · 10 min")),el("p",L("Спокойно, без боли и рывков. Подходит и в день тренировки, и в день отдыха.","Calm, no pain or bouncing. Good on training days and rest days."),"mute"));
  const d=el("details");d.append(el("summary",L("Показать упражнения","Show the exercises")));
@@ -743,7 +781,7 @@ function finish(type,list,feel){
  const h={type,min,sets,reps,ton:Math.round(ton),feel,xp:sets*10+(cur.warm?20:0)+(cur.cool?10:0),part:sets<list.reduce((a,[,d])=>a+parse(d).sets,0)?1:0};
  // калории только для взрослых: MET × вес тела × часы
  if(s.age==="adult"&&s.body>=30&&s.body<=300)h.kcal=Math.round((type==="light"?3:5)*s.body*min/60);
- stopWork();playDay=null;buzz("ok");s.done[sel]=1;s.sets[sel]=list;s.hist[sel]=h;delete s.cur;
+ nyAdd(cur.start||Date.now());stopWork();playDay=null;buzz("ok");s.done[sel]=1;s.sets[sel]=list;s.hist[sel]=h;delete s.cur;
  s.last=today();s.lastMin=min;s.lastAt=Date.now();
  if(type!=="light"&&!redo){
   s.adj=Math.max(-3,Math.min(4,s.adj+feel));
@@ -870,7 +908,7 @@ function drawDay(box){
  hero.classList.add("hero");
  if(summary===sel&&s.done[sel]&&s.hist[sel])box.append(celebration(s.hist[sel]));
  box.append(hero);
- for(const extra of [milestoneCard(),trialCard()])if(extra)box.append(extra);
+ for(const extra of [nyCard(),milestoneCard(),trialCard()])if(extra)box.append(extra);
  {const cc=cycleCard();if(cc)box.append(cc)}
  if(t==="rest"){box.append(card(el("p",L("Мышцы восстанавливаются. Выспись и поешь нормально.","Your muscles are recovering. Sleep and eat well."))),stretchCard(),levelCard());return}
  const redoOn=!!(s.cur&&s.cur.day===sel&&s.cur.redo);
@@ -1231,6 +1269,7 @@ function drawStats(box){
  const rc=refCard();if(rc)box.append(rc);
  const total=plan().filter(x=>x!=="rest").length,aw=el("div",null,"tiles");
  [[1,L("Первый шаг","First step")],[3,L("Разогрелся","Warmed up")],[7,L("Привычка","Habit")],[total,L("Весь план","Whole plan")]].forEach(([need,name])=>{const got=n>=need;aw.append(add(el("div",null,got?"tile":"card"),el("b",got?"★":"☆"),el("p",name),el("p",got?L("Получено","Unlocked"):`${n} / ${need}`,"mute")))});
+ if((s.nyWon||[]).length)aw.append(add(el("div",null,"tile"),el("b","❄️"),el("p",L("Не бросил в праздники","Kept going through the holidays")),el("p",L("Получено","Unlocked"),"mute")));
  box.append(card(el("h2",L("Достижения","Achievements")),aw));
  const w=card(el("h2",L("Рабочие веса","Working weights"))),names=Object.keys(s.log);
  if(!names.length)w.append(el("p",L("Впиши вес во время тренировки, и здесь появится история.","Enter a weight during a workout to see history here."),"mute"));
@@ -1377,7 +1416,7 @@ function bodyCard(){
 function createPlan(age,target){
   const old=s||{},xpBase=s?xpTotal():0,first=!s;
   s={v:3,sex:form.sex,xpBase,build:BUILD,start:today(),log:old.log||{},food:old.food||{},hist:{},my:{},gear:form.gear,age,group:form.group,goal:form.goal,place:form.place,level:form.level,days:form.wd.length,wd:[...form.wd].sort((a,b)=>a-b),time:form.time,focus:form.level>1?form.focus||[]:[],adj:old.level===form.level?old.adj||0:0,last:s?lastDate():"",boost:old.level===form.level&&old.place===form.place?old.boost||0:0,done:{},sets:{},diet:age==="adult"&&!!form.diet,sub:getSub()};
-  s.height=form.height||0;s.h0=old.h0||old.height||s.height;s.target=target;s.weights=old.weights||[];s.w0=old.w0;s.body=old.body;if(form.weight)logWeight(form.weight);
+  s.height=form.height||0;s.h0=old.h0||old.height||s.height;s.target=target;s.weights=old.weights||[];s.w0=old.w0;s.body=old.body;s.ny=old.ny;s.nyWon=old.nyWon;if(form.weight)logWeight(form.weight);
   s.heights=old.heights||heightLog(old);if(form.height)logHeight(form.height);
   setup=false;updated=false;turns.length=0;restEnd=0;stopWork();playDay=null;sel=0;tab="day";summary=null;if(first)s.tour=1;save();render();syncEv();scrollTo(0,0);
 }
@@ -1622,7 +1661,7 @@ let lastScreen="";
 function render(){
  settleStale();syncClose();
  if(tab==="food"&&s&&!dietOn())tab="day";
- const box=$("view"),nav=$("nav");box.textContent="";nav.textContent="";const home=!s||setup;nav.hidden=home;
+ const box=$("view"),nav=$("nav");box.textContent="";nav.textContent="";const home=!s||setup;nav.hidden=home;snow();
  {const i=THEMES.indexOf(getTheme()),t=$("theme");t.textContent=L(["◐ авто","○ день","● ночь"][i],["◐ auto","○ light","● dark"][i]);t.setAttribute("aria-label",L("Тема: ","Theme: ")+L(["авто","светлая","тёмная"][i],["auto","light","dark"][i]))}
  document.documentElement.lang=lang;$("lang").textContent=L("EN","RU");$("lang").setAttribute("aria-label",L("English","Русский"));drawProfile();
  if(home){$("rest").hidden=true;drawForm(box);return}
