@@ -139,7 +139,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=73;
+const BUILD=74;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -179,7 +179,13 @@ const trialOn=()=>(srvInfo().trialUntil||0)*1000>Date.now();
 // бесплатные 30 дней закончились и подписки нет
 const lockedOut=()=>paywallOn()&&!trialOn()&&!((s&&s.sub)||getSub());
 // умным напоминаниям нужны дата последней тренировки и серия
-const myStat=()=>s?{last:s.last||"",streak:streak(),mn:s.lastMin||0,at:s.lastAt||0}:null;
+// дни недели (0 = пн), когда по плану тренировка (td) и когда она лёгкая (lt): по ним сервер выбирает текст напоминания
+function planDays(){
+ const td=new Set(),lt=new Set();
+ plan().forEach((t,i)=>{if(t==="rest")return;const w=weekday(dayDate(i));td.add(w);if(t==="light")lt.add(w)});
+ return {td:[...td].sort(),lt:[...lt].sort()};
+}
+const myStat=()=>s?{last:s.last||"",streak:streak(),mn:s.lastMin||0,at:s.lastAt||0,...planDays()}:null;
 async function sendStat(){
  if(!apiOn()||!s||!(srv&&(srv.remind&&srv.remind.on||srv.invited&&!srv.invited.done||srv.paid&&srv.paid!=="free")))return;
  const st=myStat(),key=JSON.stringify(st);if(getJson("fit30stat").key===key)return;
@@ -1231,6 +1237,7 @@ function remindCard(){
  const on=!!R.on;
  const c=card(el("h2",L("Напоминания в Telegram","Telegram reminders")),
   el("p",on?L(`Включены: ${R.time}, дни: ${(R.days||[]).map(i=>wdNames()[i]).join(", ")}.`,`On: ${R.time}, days: ${(R.days||[]).map(i=>wdNames()[i]).join(", ")}.`):L("Бот напишет в выбранное время. Не больше одного сообщения в день, отключить можно здесь в любой момент.","The bot will message you at the chosen time. At most one message a day; turn it off here any time."),"mute"),
+  el("p",L("В дни отдыха по плану бот напишет спокойное сообщение: растяжка по желанию, вода, сон.","On rest days the bot sends a calm message: optional stretching, water, sleep."),"mute"),
   time,chips,btn(on?L("Сохранить изменения","Save changes"):L("Включить напоминания","Turn on reminders"),()=>send(true),"go"));
  if(on)c.append(btn(L("Выключить","Turn off"),()=>send(false)));
  c.append(msg);return c;
@@ -1422,7 +1429,7 @@ function createPlan(age,target){
   s={v:3,sex:form.sex,xpBase,build:BUILD,start:today(),log:old.log||{},food:old.food||{},hist:{},my:{},gear:form.gear,age,group:form.group,goal:form.goal,place:form.place,level:form.level,days:form.wd.length,wd:[...form.wd].sort((a,b)=>a-b),time:form.time,focus:form.level>1?form.focus||[]:[],adj:old.level===form.level?old.adj||0:0,last:s?lastDate():"",boost:old.level===form.level&&old.place===form.place?old.boost||0:0,done:{},sets:{},diet:age==="adult"&&!!form.diet,sub:getSub()};
   s.height=form.height||0;s.h0=old.h0||old.height||s.height;s.target=target;s.weights=old.weights||[];s.w0=old.w0;s.body=old.body;s.ny=old.ny;s.nyWon=old.nyWon;if(form.weight)logWeight(form.weight);
   s.heights=old.heights||heightLog(old);if(form.height)logHeight(form.height);
-  setup=false;updated=false;turns.length=0;restEnd=0;stopWork();playDay=null;sel=0;tab="day";summary=null;if(first)s.tour=1;save();render();syncEv();scrollTo(0,0);
+  setup=false;updated=false;turns.length=0;restEnd=0;stopWork();playDay=null;sel=0;tab="day";summary=null;if(first)s.tour=1;save();render();syncEv();sendStat();scrollTo(0,0);
 }
 function drawForm(box){
  const advs=[],adv=c=>{advs.push(c);return c};
