@@ -139,7 +139,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=74;
+const BUILD=75;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -361,7 +361,16 @@ const getSub=()=>{try{return localStorage.getItem("fit30sub")||undefined}catch(e
 const $=id=>document.getElementById(id);
 const today=()=>new Date().toLocaleDateString("sv");
 const exName=n=>lang==="ru"?n:EN[n][0];
-const dose=d=>lang==="ru"?d:d.replace("сек","sec").replace("минут","min");
+// «2 × 7» новичку непонятно: пишем словами. Только для показа, сами данные остаются прежними
+const dose=d=>{
+ const m=/^(\d+) × (\d+)( сек)?$/.exec(d);
+ if(m){
+  const n=+m[1],r=+m[2],sec=!!m[3];
+  if(lang==="ru"){const w=n%10===1&&n%100!==11?"подход":n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?"подхода":"подходов";return sec&&n===1?`${r} сек`:`${n} ${w} по ${r}${sec?" сек":" раз"}`}
+  return sec&&n===1?`${r} sec`:`${n} ${n===1?"set":"sets"} of ${r}${sec?" sec":" reps"}`;
+ }
+ return lang==="ru"?d:d.replace("сек","sec").replace("минут","min");
+};
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 function add(parent,...kids){parent.append(...kids);return parent}
 function btn(text,fn,cls){const b=el("button",text,cls);b.type="button";b.onclick=fn;return b}
@@ -739,7 +748,7 @@ function nyAdd(start){
  if(s.ny.d.length>=NY_NEED&&!(s.nyWon||[]).includes(k))s.nyWon=[...(s.nyWon||[]),k];
 }
 function nyCard(){
- const k=nyKey(today());if(!k)return null;
+ const k=nyKey(today());if(!k||!Object.keys(s.done).length)return null;
  const n=Math.min(NY_NEED,nyDays(k).length),done=n>=NY_NEED;
  const c=card(el("h3",L("❄️ Новогодний вызов","❄️ New Year challenge")),
   el("p",done?L("Значок «Не бросил в праздники ❄️» твой. Отличная работа!","The “Kept going through the holidays ❄️” badge is yours. Great job!"):L(`${NY_NEED} тренировок с 14 декабря по 10 января, в разные дни. Награда: значок «Не бросил в праздники».`,`${NY_NEED} workouts from 14 December to 10 January, on different days. Reward: the “Kept going through the holidays” badge.`),done?"tip":"mute"),
@@ -1274,7 +1283,8 @@ function drawStats(box){
  if(sum("ton")>0)all.push([sum("ton")+L(" кг"," kg"),L("Всего поднято","Total lifted")]);
  if(s.age==="adult"&&sum("kcal")>0)all.push(["≈"+sum("kcal"),L("Ккал всего","Total kcal")]);
  box.append(card(el("h2",L("Мой прогресс","My progress")),tiles(all)));
- box.append(reviewCard(),bodyCard(),sexCard());{const dc=dietCard();if(dc)box.append(dc)}
+ if(todayIdx()>=3)box.append(reviewCard());
+ box.append(bodyCard(),sexCard());{const dc=dietCard();if(dc)box.append(dc)}
  const rc=refCard();if(rc)box.append(rc);
  const total=plan().filter(x=>x!=="rest").length,aw=el("div",null,"tiles");
  [[1,L("Первый шаг","First step")],[3,L("Разогрелся","Warmed up")],[7,L("Привычка","Habit")],[total,L("Весь план","Whole plan")]].forEach(([need,name])=>{const got=n>=need;aw.append(add(el("div",null,got?"tile":"card"),el("b",got?"★":"☆"),el("p",name),el("p",got?L("Получено","Unlocked"):`${n} / ${need}`,"mute")))});
