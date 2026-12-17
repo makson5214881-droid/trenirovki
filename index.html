@@ -143,7 +143,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=80;
+const BUILD=81;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -741,6 +741,7 @@ function figPair(name){
 const PIC={"Румынская тяга с гантелями": "rdldb", "Тяга двух гантелей в наклоне": "dbrow2", "Выпады в ходьбе": "walklunge", "Румынская тяга": "rdl", "Выпады назад": "revlunge", "Разминка суставов": "warmjoint", "Приседания": "squat", "Приседания с паузой": "pausesq", "Австралийские подтягивания": "auspull", "Австралийские подтягивания или вис": "auspull", "Отжимания от стены": "wallpush", "Отжимания от стола или дивана": "tablepush", "Отжимания от низкой перекладины": "barpush", "Отжимания": "pushup", "Жим гантелей лёжа на полу": "dbfloor"};
 // картинки по полу: img/m (мужские) и img/f (женские); у «Румынской тяги» гантели только в m, штанга только в f
 const SEXPIC={"Жим ногами": "legpress", "Приседания с гантелью у груди": "gobletsq", "Сгибание ног в тренажёре": "legcurl", "Приседания со штангой": "bbsq", "Выпады с гантелями": "dblunge", "Разгибание ног в тренажёре": "legext", "Подъёмы на носки": "calfraise", "Ягодичный мостик": "bridge", "Жим в тренажёре от груди": "chestpress", "Жим гантелей сидя": "ohpsit", "Разгибание рук на блоке": "pushdown", "Жим штанги лёжа": "bench", "Жим гантелей стоя": "ohp", "Жим гантелей под углом": "inclinedb", "Махи гантелями в стороны": "latraise", "Сведение рук в тренажёре": "pecmach", "Тяга верхнего блока": "pulldown", "Тяга горизонтального блока": "cablerow", "Молотковые сгибания": "hammer", "Подтягивания": "pullup", "Тяга штанги в наклоне": "bbrow", "Сгибание рук со штангой": "bbcurl", "Махи гантелями в наклоне": "rearfly", "Сгибание рук с гантелями": "dbcurl", "Планка": "plank", "Мёртвый жук": "deadbug", "Боковая планка": "sideplank", "Кошка-корова": "cat", "Поза ребёнка": "child", "Наклон к вытянутой ноге": "hamfold", "Растяжка передней части бедра": "quadstr", "Ягодичная растяжка лёжа": "glutestr", "Растяжка груди у стены": "chestwall", "Мягкий скрут спины лёжа": "twist", "Растяжка икр у стены": "calfwall", "Круги плечами и наклоны шеи": "neck", "Румынская тяга с гантелями": "rdldb", "Румынская тяга": "rdl"};
+const PICDIR="img/img/"; // так лежат папки m и f на GitHub
 const SEXONLY={"Румынская тяга с гантелями":"m","Румынская тяга":"f"};
 function technique(name){
  const d=el("details"),key="t"+name;d.open=open.has(key);d.ontoggle=()=>d.open?open.add(key):open.delete(key);
@@ -749,7 +750,7 @@ function technique(name){
  const stick=()=>{try{const f=figPair(name);if(!f)return null;const row=el("div",null,"figs");f.forEach((g,i)=>{const c=el("div");c.append(g);if(f.length>1)c.append(el("span",i?L("Конец","End"):L("Начало","Start")));row.append(c)});return row}catch(e){return null}};
  const sx=female()?"f":"m",bySex=Object.hasOwn(SEXPIC,name)&&(!SEXONLY[name]||SEXONLY[name]===sx);
  if(bySex){
-  const box=el("div",null,"pic"),img=el("img");img.alt=exName(name);img.loading="lazy";img.decoding="async";img.src="img/"+sx+"/"+SEXPIC[name]+".webp";
+  const box=el("div",null,"pic"),img=el("img");img.alt=exName(name);img.loading="lazy";img.decoding="async";img.src=PICDIR+sx+"/"+SEXPIC[name]+".webp";
   img.onerror=()=>box.remove();
   box.append(img,el("span",L("Слева начало, справа конец движения","Left: start, right: end of the movement")));d.append(box);
  }
