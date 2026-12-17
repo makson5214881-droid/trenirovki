@@ -102,6 +102,10 @@ html{scroll-behavior:smooth}
 #snow i{position:absolute;top:-20px;font-style:normal;color:#6fa8ff;opacity:.55;animation:snow linear infinite}
 @keyframes snow{to{transform:translate(24px,110vh) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#snow{display:none}}
+details .figs{display:flex;gap:8px;justify-content:center;margin:8px 0;padding:10px 6px 6px;border-radius:14px;background:var(--soft)}
+.figs>div{flex:1;min-width:0;display:grid;justify-items:center;gap:2px;max-width:180px}.figs span{font-size:12px;color:var(--mute)}
+details .pic{margin:8px 0;padding:8px;border-radius:14px;background:#fff;display:grid;gap:4px;justify-items:center}
+.pic img{width:100%;max-width:420px;height:auto;display:block}.pic span{font-size:12px;color:#6b6e85}
 label.check{display:flex;gap:10px;align-items:flex-start}label.check input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
 </style>
 <main>
@@ -139,7 +143,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=75;
+const BUILD=79;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -653,9 +657,102 @@ function helper(name){
  ].forEach(([q,a])=>chips.append(btn(q,()=>{out.textContent=a;out.hidden=false})));
  return add(d,el("summary",L("Быстрые советы","Quick tips")),chips,out);
 }
+// схемы поз (две картинки: начало и конец движения), нарисованы кодом
+// фигурки-схемы: поза = углы суставов. Углы: торс от «вверх» к «вправо»; руки и ноги от «вниз» к «вправо»
+const FIG={
+"Приседания":[{T:0,A:[[80,80]],L:[[0,0],[8,0]]},{T:42,A:[[90,90]],L:[[84,-30],[78,-34]]}],
+"Отжимания":[{T:66,A:[[0,0]],L:[[-66,-66]]},{T:84,A:[[-55,35]],L:[[-84,-84]]}],
+"Отжимания с колен":[{T:55,A:[[0,0]],L:[[-30,-90]]},{T:80,A:[[-55,35]],L:[[-58,-90]]}],
+"Планка":[{T:78,A:[[0,90]],L:[[-78,-78]]}],
+"Выпады назад":[{T:0,A:[[0,0]],L:[[0,0],[0,0]]},{T:6,A:[[0,0]],L:[[80,2],[-18,-85]]}],
+"Ягодичный мостик":[{T:-90,A:[[90,90]],L:[[130,25]]},{T:-115,A:[[90,90]],L:[[115,20]]}],
+"Птица-собака":[{T:90,A:[[0,0]],L:[[0,-90]]},{T:90,A:[[100,100],[0,0]],L:[[-90,-90]]}],
+"Супермен":[{T:90,A:[[90,90]],L:[[-90,-90]]},{T:76,A:[[108,108]],L:[[-106,-106]]}],
+"Мёртвый жук":[{T:-90,A:[[180,180],[180,180]],L:[[180,90],[180,90]]},{T:-90,A:[[-90,-90],[180,180]],L:[[180,90],[105,105]]}],
+"Боковая планка":[{T:60,A:[[0,90],[180,180]],L:[[-60,-60]]}],
+"Кошка-корова":[{T:72,B:108,Hd:150,A:[[0,0]],L:[[0,-90]]},{T:108,B:72,Hd:40,A:[[0,0]],L:[[0,-90]]}],
+"Подъёмы на носки":[{T:0,A:[[0,0]],L:[[0,0,90]]},{T:0,A:[[0,0]],L:[[0,0,38]]}],
+"Поза ребёнка":[{T:45,B:65,A:[[90,90]],L:[[50,-90]]},{T:75,B:95,A:[[95,95]],L:[[60,-90]]}],
+"Наклон к вытянутой ноге":[{T:0,A:[[0,0]],L:[[90,90],[60,150]]},{T:55,B:62,A:[[85,85]],L:[[90,90],[60,150]]}],
+"Растяжка передней части бедра":[{T:0,A:[[90,90],[0,0]],L:[[0,0],[0,-40]]},{T:0,A:[[90,90],[-15,-150]],L:[[0,0],[-8,-160]]}],
+"Растяжка икр у стены":[{T:15,A:[[95,120]],L:[[25,10],[-25,-25]]},{T:25,A:[[105,150]],L:[[45,5],[-35,-35]]}],
+"Махи гантелями перед собой":[{T:0,A:[[10,12],[10,12]],L:[[0,0]]},{T:0,A:[[90,92],[90,92]],L:[[0,0]]}],
+"Молотковые сгибания":[{T:0,A:[[0,0],[0,0]],L:[[0,0]]},{T:0,A:[[0,145],[0,145]],L:[[0,0]]}],
+"Разгибание ног в тренажёре":[{T:0,A:[[15,90]],L:[[90,0]]},{T:0,A:[[15,90]],L:[[90,85]]}],
+"Стульчик у стены":[{T:0,A:[[0,0]],L:[[90,0]]}],
+"Отжимания от стола или дивана":[{T:45,A:[[45,45]],L:[[-45,-45]]},{T:65,A:[[-35,55]],L:[[-65,-65]]}],
+"Приседания с паузой":[{T:0,A:[[80,80]],L:[[0,0]]},{T:42,A:[[90,90]],L:[[86,-32]]}],
+"Мостик на одной ноге":[{T:-90,A:[[90,90]],L:[[130,25],[140,140]]},{T:-115,A:[[90,90]],L:[[115,20],[115,115]]}],
+"Отжимания от стены":[{T:18,A:[[90,90]],L:[[-18,-18]]},{T:32,A:[[25,115]],L:[[-32,-32]]}],
+"Касания плеч в упоре на коленях":[{T:55,A:[[0,0],[0,0]],L:[[-30,-90]]},{T:55,A:[[10,155],[0,0]],L:[[-30,-90]]}],
+"Узкие отжимания":[{T:66,A:[[0,0],[0,0]],L:[[-66,-66]]},{T:84,A:[[-60,20],[-60,20]],L:[[-84,-84]]}],
+"Супермен с паузой":[{T:90,A:[[90,90]],L:[[-90,-90]]},{T:75,A:[[110,110]],L:[[-108,-108]]}],
+"Приседания с гантелью у груди":[{T:0,A:[[20,145]],L:[[0,0]]},{T:36,A:[[45,165]],L:[[84,-30]]}],
+"Приседания со штангой":[{T:0,A:[[-10,145]],L:[[0,0]]},{T:42,A:[[25,170]],L:[[84,-30]]}],
+"Румынская тяга":[{T:0,A:[[0,0]],L:[[10,-10]]},{T:72,A:[[0,0]],L:[[20,-15]]}],
+"Выпады с гантелями":[{T:0,A:[[0,0],[0,0]],L:[[0,0],[0,0]]},{T:8,A:[[0,0],[0,0]],L:[[82,0],[-20,-85]]}],
+"Жим в тренажёре от груди":[{T:0,A:[[-35,85],[-35,85]],L:[[90,0]]},{T:0,A:[[85,92],[85,92]],L:[[90,0]]}],
+"Жим гантелей сидя":[{T:0,A:[[40,165],[40,165]],L:[[90,0]]},{T:0,A:[[175,180],[175,180]],L:[[90,0]]}],
+"Жим гантелей стоя":[{T:0,A:[[40,165],[40,165]],L:[[0,0]]},{T:0,A:[[175,180],[175,180]],L:[[0,0]]}],
+"Тяга верхнего блока":[{T:0,A:[[170,175]],L:[[90,0]]},{T:-8,A:[[25,160]],L:[[90,0]]}],
+"Сгибание рук с гантелями":[{T:0,A:[[0,0],[0,0]],L:[[0,0]]},{T:0,A:[[5,150],[5,150]],L:[[0,0]]}],
+"Тяга штанги в наклоне":[{T:52,A:[[5,5]],L:[[22,-15]]},{T:48,A:[[-45,45]],L:[[22,-15]]}],
+"Сгибание рук со штангой":[{T:0,A:[[0,0],[0,0]],L:[[0,0]]},{T:0,A:[[5,150],[5,150]],L:[[0,0]]}],
+"Выпады в ходьбе":[{T:0,A:[[0,0]],L:[[0,0],[0,0]]},{T:8,A:[[0,0]],L:[[82,0],[-20,-85]]}],
+"Отжимания от низкой перекладины":[{T:48,A:[[48,48]],L:[[-48,-48]]},{T:66,A:[[-35,55]],L:[[-66,-66]]}],
+"Тяга резинки к поясу":[{T:5,A:[[88,90]],L:[[15,-10]]},{T:0,A:[[-35,75]],L:[[15,-10]]}],
+"Тяга резинки одной рукой":[{T:5,A:[[90,90],[0,0]],L:[[20,-5],[-15,-15]]},{T:0,A:[[-40,75],[0,0]],L:[[20,-5],[-15,-15]]}],
+"Румынская тяга с гантелями":[{T:0,A:[[0,0],[0,0]],L:[[10,-10]]},{T:70,A:[[0,0],[0,0]],L:[[20,-15]]}],
+"Тяга гантели в наклоне":[{T:55,A:[[55,55],[0,0]],L:[[30,0],[-20,-20]]},{T:55,A:[[55,55],[-45,45]],L:[[30,0],[-20,-20]]}],
+"Тяга двух гантелей в наклоне":[{T:52,A:[[5,5],[5,5]],L:[[22,-15]]},{T:48,A:[[-45,45],[-45,45]],L:[[22,-15]]}],
+};
+const SVGNS="http://www.w3.org/2000/svg";
+function figPoints(p){
+ const r=a=>a*Math.PI/180,up=a=>[Math.sin(r(a)),-Math.cos(r(a))],dn=a=>[Math.sin(r(a)),Math.cos(r(a))];
+ const add=(P,v,l)=>[P[0]+v[0]*l,P[1]+v[1]*l],hip=[0,0],B=p.B===undefined?p.T:p.B;
+ const mid=add(hip,up(p.T),9),neck=add(mid,up(B),9),head=add(neck,up(p.Hd===undefined?B:p.Hd),6.5);
+ const limb=(P,a,b,l1,l2)=>{const m=add(P,dn(a),l1);return [P,m,add(m,dn(b),l2)]};
+ const legs=p.L.map(([t,s,f])=>{const [h,k,a]=limb(hip,t,s,16,16);return [h,k,a,add(a,dn(f===undefined?s+90:f),6)]});
+ const arms=p.A.map(([u,f])=>limb(neck,u,f,10,10));
+ return {hip,mid,neck,head,legs,arms};
+}
+// масштаб и центр общие для обеих поз, чтобы фигурка не прыгала; земля у каждой позы своя
+function figPair(name){
+ const pair=FIG[name];if(!pair)return null;
+ const pts=p=>{const P=figPoints(p);return [P.hip,P.mid,P.neck,[P.head[0],P.head[1]-4],[P.head[0],P.head[1]+4],...P.legs.flat(),...P.arms.flat()]};
+ let a=1e9,b=-1e9,h=0;
+ pair.forEach(p=>{const q=pts(p);q.forEach(v=>{a=Math.min(a,v[0]);b=Math.max(b,v[0])});h=Math.max(h,Math.max(...q.map(v=>v[1]))-Math.min(...q.map(v=>v[1])))});
+ const k=Math.min(2,60/h,86/(b-a)),ox=50-k*(a+b)/2;
+ return pair.map(p=>{
+  const P=figPoints(p),low=Math.max(...pts(p).map(v=>v[1]));
+  const s=document.createElementNS(SVGNS,"svg");s.setAttribute("viewBox","0 0 100 76");s.setAttribute("aria-hidden","true");s.style.cssText="width:100%;max-width:170px;height:auto";
+  const X=q=>(q[0]*k+ox).toFixed(1),Y=q=>((q[1]-low)*k+69).toFixed(1);
+  const mk=(tag,at)=>{const e=document.createElementNS(SVGNS,tag);for(const n in at)e.setAttribute(n,at[n]);s.append(e);return e};
+  mk("line",{x1:4,x2:96,y1:71,y2:71,stroke:"var(--line)","stroke-width":2,"stroke-linecap":"round"});
+  const pl=(q,far)=>mk("polyline",{points:q.map(v=>X(v)+","+Y(v)).join(" "),fill:"none",stroke:far?"var(--mute)":"var(--fg)","stroke-width":far?2.6:3.4,"stroke-linecap":"round","stroke-linejoin":"round",opacity:far?.6:1});
+  P.legs.slice(1).forEach(l=>pl(l,1));P.arms.slice(1).forEach(x=>pl(x,1));
+  pl([P.hip,P.mid,P.neck]);pl(P.legs[0]);pl(P.arms[0]);
+  mk("circle",{cx:X(P.head),cy:Y(P.head),r:5,fill:"var(--accent)"});
+  return s;
+ });
+}
+
+// рисунки упражнений: файлы лежат в папке img рядом с index.html
+const PIC={"Румынская тяга с гантелями": "rdldb", "Тяга двух гантелей в наклоне": "dbrow2", "Выпады в ходьбе": "walklunge", "Румынская тяга": "rdl", "Выпады назад": "revlunge", "Разминка суставов": "warmjoint", "Приседания": "squat", "Приседания с паузой": "pausesq", "Австралийские подтягивания": "auspull", "Австралийские подтягивания или вис": "auspull", "Отжимания от стены": "wallpush", "Отжимания от стола или дивана": "tablepush", "Отжимания от низкой перекладины": "barpush", "Отжимания": "pushup", "Жим гантелей лёжа на полу": "dbfloor"};
+// картинки по полу: img/m (мужские) и img/f (женские); у «Румынской тяги» гантели только в m, штанга только в f
+const SEXPIC={"Жим ногами": "legpress", "Приседания с гантелью у груди": "gobletsq", "Сгибание ног в тренажёре": "legcurl", "Приседания со штангой": "bbsq", "Выпады с гантелями": "dblunge", "Разгибание ног в тренажёре": "legext", "Подъёмы на носки": "calfraise", "Ягодичный мостик": "bridge", "Жим в тренажёре от груди": "chestpress", "Жим гантелей сидя": "ohpsit", "Разгибание рук на блоке": "pushdown", "Жим штанги лёжа": "bench", "Жим гантелей стоя": "ohp", "Жим гантелей под углом": "inclinedb", "Махи гантелями в стороны": "latraise", "Сведение рук в тренажёре": "pecmach", "Тяга верхнего блока": "pulldown", "Тяга горизонтального блока": "cablerow", "Молотковые сгибания": "hammer", "Подтягивания": "pullup", "Тяга штанги в наклоне": "bbrow", "Сгибание рук со штангой": "bbcurl", "Махи гантелями в наклоне": "rearfly", "Сгибание рук с гантелями": "dbcurl", "Планка": "plank", "Мёртвый жук": "deadbug", "Боковая планка": "sideplank", "Кошка-корова": "cat", "Поза ребёнка": "child", "Наклон к вытянутой ноге": "hamfold", "Растяжка передней части бедра": "quadstr", "Ягодичная растяжка лёжа": "glutestr", "Растяжка груди у стены": "chestwall", "Мягкий скрут спины лёжа": "twist", "Растяжка икр у стены": "calfwall", "Круги плечами и наклоны шеи": "neck", "Румынская тяга с гантелями": "rdldb", "Румынская тяга": "rdl"};
+const SEXONLY={"Румынская тяга с гантелями":"m","Румынская тяга":"f"};
 function technique(name){
  const d=el("details"),key="t"+name;d.open=open.has(key);d.ontoggle=()=>d.open?open.add(key):open.delete(key);
  d.append(el("summary",L("Как делать","How to do it")));
+ // рисунок из папки img (лениво); нет файла или не загрузился: остаётся схема-фигурка
+ const stick=()=>{try{const f=figPair(name);if(!f)return null;const row=el("div",null,"figs");f.forEach((g,i)=>{const c=el("div");c.append(g);if(f.length>1)c.append(el("span",i?L("Конец","End"):L("Начало","Start")));row.append(c)});return row}catch(e){return null}};
+ const sx=female()?"f":"m",bySex=Object.hasOwn(SEXPIC,name)&&(!SEXONLY[name]||SEXONLY[name]===sx);
+ if(bySex||Object.hasOwn(PIC,name)){
+  const box=el("div",null,"pic"),img=el("img");img.alt=exName(name);img.loading="lazy";img.decoding="async";img.src=bySex?"img/"+sx+"/"+SEXPIC[name]+".webp":"img/"+PIC[name]+".webp";
+  img.onerror=()=>{const s=stick();if(s)box.replaceWith(s);else box.remove()};
+  box.append(img,el("span",L("Слева начало, справа конец движения","Left: start, right: end of the movement")));d.append(box);
+ }else{const s=stick();if(s)d.append(s)}
  const t=lang==="ru"?TECH[name]:EN[name].slice(1);
  [L("Начало","Start"),L("Движение","Movement"),L("Частая ошибка","Common mistake")].forEach((k,j)=>d.append(add(el("p"),el("b",k+": "),t[j])));
  return d;
