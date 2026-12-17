@@ -143,7 +143,7 @@ const open=new Set();
 try{lang=localStorage.getItem("fit30lang")||lang;s=JSON.parse(localStorage.getItem("fit30"))}catch(e){}
 if(s&&s.v!==3)s=null;
 if(s)s.hist=s.hist||{};
-const BUILD=79;
+const BUILD=80;
 // сервер (Cloudflare): оплата звёздами, тариф и напоминания в Telegram. Вне Telegram всё работает без сервера.
 const API_URL="https://trenirovki30.makson5214881.workers.dev";
 const TGW=()=>{try{return Telegram.WebApp}catch(e){return null}};
@@ -748,11 +748,11 @@ function technique(name){
  // рисунок из папки img (лениво); нет файла или не загрузился: остаётся схема-фигурка
  const stick=()=>{try{const f=figPair(name);if(!f)return null;const row=el("div",null,"figs");f.forEach((g,i)=>{const c=el("div");c.append(g);if(f.length>1)c.append(el("span",i?L("Конец","End"):L("Начало","Start")));row.append(c)});return row}catch(e){return null}};
  const sx=female()?"f":"m",bySex=Object.hasOwn(SEXPIC,name)&&(!SEXONLY[name]||SEXONLY[name]===sx);
- if(bySex||Object.hasOwn(PIC,name)){
-  const box=el("div",null,"pic"),img=el("img");img.alt=exName(name);img.loading="lazy";img.decoding="async";img.src=bySex?"img/"+sx+"/"+SEXPIC[name]+".webp":"img/"+PIC[name]+".webp";
-  img.onerror=()=>{const s=stick();if(s)box.replaceWith(s);else box.remove()};
+ if(bySex){
+  const box=el("div",null,"pic"),img=el("img");img.alt=exName(name);img.loading="lazy";img.decoding="async";img.src="img/"+sx+"/"+SEXPIC[name]+".webp";
+  img.onerror=()=>box.remove();
   box.append(img,el("span",L("Слева начало, справа конец движения","Left: start, right: end of the movement")));d.append(box);
- }else{const s=stick();if(s)d.append(s)}
+ }
  const t=lang==="ru"?TECH[name]:EN[name].slice(1);
  [L("Начало","Start"),L("Движение","Movement"),L("Частая ошибка","Common mistake")].forEach((k,j)=>d.append(add(el("p"),el("b",k+": "),t[j])));
  return d;
